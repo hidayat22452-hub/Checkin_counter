@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CIC Terminal 3 Summer - V43</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom scrollbar hiding for cleaner UI */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F8FAFC] text-slate-900 select-none overflow-x-hidden pb-12">
+
+  <!-- HEADER UTAMA -->
+  <header class="bg-teal-700 text-white sticky top-0 z-40 shadow-xl px-4 pt-5 pb-6 rounded-b-[2.5rem]">
+    <div class="max-w-xl mx-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="bg-white/10 p-2 rounded-xl backdrop-blur-md border border-white/20 shadow-inner">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          </div>
+          <div class="text-left">
+            <h1 class="text-md font-black italic tracking-tighter uppercase leading-none">CIC T3 SUMMER</h1>
+            <div class="flex items-center gap-2 mt-1">
+              <div id="online-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+              <span id="online-text" class="text-[8px] font-black uppercase tracking-widest opacity-80 flex gap-1">
+                <span>Aktif</span>
+                <span class="opacity-40">•</span>
+                <span>Active</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-2">
+          <button onclick="openSettingsModal()" class="p-2 bg-white/10 hover:bg-white/20 rounded-lg border border-white/10 transition-all active:scale-90 flex items-center gap-1 relative" title="Settings">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <div id="header-clock" class="bg-black/20 px-3 py-1.5 rounded-xl border border-white/10 text-[10px] font-black tabular-nums shadow-inner">
+            --:--
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <div class="relative flex-1 group">
+          <i data-lucide="search" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-teal-600 transition-colors pointer-events-none"></i>
+          <input 
+            id="search-input"
+            type="text" 
+            placeholder="Cari penerbangan (Search flight / 出発 / 航班 / البحث)..." 
+            class="w-full pl-12 pr-4 py-3.5 bg-white text-slate-900 border-none rounded-2xl focus:ring-4 focus:ring-teal-100 transition-all text-xs font-bold shadow-2xl outline-none text-center" 
+            oninput="handleSearch(this.value)"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-xl mx-auto px-4 py-6">
+    <!-- Toast / Error Banner -->
+    <div id="toast-banner" class="hidden mb-6 p-4 rounded-2xl border-l-4 border-amber-500 bg-amber-50 text-amber-800 flex-col gap-2 shadow-sm">
+      <div class="flex items-start gap-3 text-left">
+        <i data-lucide="alert-circle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+        <p id="toast-message" class="text-[11px] font-bold leading-relaxed"></p>
+      </div>
+      <button onclick="fetchData(true)" class="mt-2 w-full bg-amber-100 hover:bg-amber-200 text-amber-900 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors">
+        Coba Ulang / Retry / 重试 / 再試行 / إعادة المحاولة
+      </button>
+    </div>
+
+    <!-- Quick Stats Grid -->
+    <div class="grid grid-cols-4 gap-2 mb-8">
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 text-center">
+        <p class="text-[8px] font-black text-slate-400 uppercase mb-1 tracking-widest leading-none">Total • Total</p>
+        <p id="stat-total" class="text-lg font-black text-slate-800 tracking-tighter leading-none pt-1">0</p>
+      </div>
+
+      <button 
+        id="btn-filter-dos"
+        onclick="toggleFilterTodayDos()"
+        class="p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-white border-slate-200 text-slate-400"
+      >
+        <p id="dos-label-top" class="text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-slate-400">
+          DoS - • Today
+        </p>
+        <p id="dos-label-bottom" class="text-[9px] font-black uppercase tracking-tighter leading-none pt-1 truncate">
+          Filter DoS
+        </p>
+      </button>
+
+      <button 
+        id="btn-filter-empty"
+        onclick="toggleShowEmptyOnly()"
+        class="p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-white border-slate-200 text-slate-400"
+      >
+        <p id="empty-label-top" class="text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-slate-400">
+          Kosong • Empty
+        </p>
+        <p id="empty-label-bottom" class="text-[9px] font-black uppercase tracking-tighter leading-none pt-1 truncate">
+          Filter
+        </p>
+      </button>
+
+      <button onclick="fetchData(true)" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center justify-center active:bg-teal-50 transition-colors">
+        <i id="refresh-icon" data-lucide="rotate-ccw" class="w-4 h-4 text-slate-400"></i>
+        <span class="text-[8px] font-black uppercase mt-1 tracking-widest leading-none text-slate-400">Refresh</span>
+      </button>
+    </div>
+
+    <!-- Header List & Toggle Closed -->
+    <div class="space-y-4">
+      <div class="flex items-center justify-between px-2">
+        <div class="flex items-center gap-2 text-left">
+          <div class="p-1.5 bg-teal-100 text-teal-700 rounded-lg">
+            <i data-lucide="filter" class="w-3 h-3"></i>
+          </div>
+          <div>
+            <h2 class="text-[10px] font-black text-slate-700 uppercase tracking-widest leading-none">
+              Keberangkatan • Departures • 离港 • 出発
+            </h2>
+            <p id="today-dos-subtitle" class="text-[8px] font-bold text-slate-400 mt-1 flex items-center gap-1">
+              <i data-lucide="calendar" class="w-2.5 h-2.5 text-teal-600"></i>
+              <span>Memuat hari...</span>
+            </p>
+          </div>
+        </div>
+        <button id="btn-toggle-closed" onclick="toggleShowClosed()" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all active:scale-95 font-black text-[9px] tracking-widest uppercase italic bg-white text-slate-400 border-slate-200 shadow-sm">
+          <i id="toggle-closed-icon" data-lucide="eye-off" class="w-3 h-3"></i>
+          <span id="toggle-closed-text">Show All</span>
+        </button>
+      </div>
+
+      <!-- List Container -->
+      <div id="flight-list-container" class="space-y-3.5 pb-24">
+        <div class="py-20 flex flex-col items-center justify-center opacity-50">
+          <i data-lucide="loader-2" class="w-10 h-10 mb-4 text-teal-600 animate-spin"></i>
+          <p class="text-xs font-black uppercase tracking-[0.3em]">Memuat Data • Loading...</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL FULL-SCREEN DETAIL PENERBANGAN -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-[#F8FAFC] flex-col w-full h-full animate-slide-up overflow-y-auto">
+    <div class="flex-1 max-w-xl mx-auto w-full px-5 py-6 flex flex-col justify-between min-h-screen">
+      <div class="space-y-5">
+        <!-- Modal Top Header -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div class="text-left">
+            <span class="text-[9px] font-black text-teal-700 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded uppercase tracking-wider block mb-2 w-max">
+              Detail Keberangkatan (Departure Details / 出发详情 / 出発詳細 / 출발 상세 정보 / تفاصيل المغادرة)
+            </span>
+            <h2 class="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
+              <span id="detail-flight-no">N/A</span>
+              <span class="text-slate-300 font-light">|</span>
+              <span id="detail-airline" class="text-slate-600 text-base">Unknown Airline</span>
+            </h2>
+          </div>
+          <button onclick="closeDetailModal()" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all active:scale-90">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- HERO CARD DENGAN TULISAN PUTIH KONTRAS -->
+        <div class="bg-gradient-to-br from-teal-800 to-teal-700 text-white p-5 rounded-3xl shadow-md text-left space-y-4">
+          <div class="flex items-center justify-between border-b border-teal-600/60 pb-3">
+            <div class="inline-flex flex-col text-left">
+              <span class="font-extrabold text-white leading-tight text-xs uppercase tracking-wider">
+                Status Operasional (Operational Status)
+              </span>
+              <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
+                <span>运行状态</span>
+                <span class="opacity-40">•</span>
+                <span>稼働状況</span>
+                <span class="opacity-40">•</span>
+                <span>운영 상태</span>
+                <span class="opacity-40">•</span>
+                <span dir="rtl" class="font-serif">الحالة التشغيلية</span>
+              </span>
+            </div>
+            <div id="detail-status-badges" class="flex items-center gap-2">
+              <!-- Diisi dinamis -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <!-- Buka / Tutup Desk -->
+            <div class="bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40">
+              <span class="inline-flex flex-col text-left mb-2 block">
+                <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
+                  Buka / Tutup Desk (Desk Open / Close)
+                </span>
+                <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
+                  <span>值机开放/关闭</span>
+                  <span class="opacity-40">•</span>
+                  <span>デスク開閉</span>
+                  <span class="opacity-40">•</span>
+                  <span>카운터 오픈/마감</span>
+                  <span class="opacity-40">•</span>
+                  <span dir="rtl" class="font-serif">فتح/إغلاق المكتب</span>
+                </span>
+              </span>
+              <p id="detail-desk-time" class="text-sm font-black tabular-nums text-white">--:-- - --:--</p>
+            </div>
+
+            <!-- Waktu STD -->
+            <div class="bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40">
+              <span class="inline-flex flex-col text-left mb-2 block">
+                <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
+                  Waktu STD (Departure STD)
+                </span>
+                <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
+                  <span>计划起飞</span>
+                  <span class="opacity-40">•</span>
+                  <span>出発予定</span>
+                  <span class="opacity-40">•</span>
+                  <span>출발 시간</span>
+                  <span class="opacity-40">•</span>
+                  <span dir="rtl" class="font-serif">موعد المغادرة</span>
+                </span>
+              </span>
+              <p id="detail-std-time" class="text-sm font-black tabular-nums text-white">--:--</p>
+            </div>
+
+            <!-- Meja Check-in -->
+            <div class="col-span-2 bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40 flex items-center justify-between">
+              <div>
+                <span class="inline-flex flex-col text-left block mb-1">
+                  <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
+                    Meja Check-in (Check-in Desk Counter)
+                  </span>
+                  <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
+                    <span>值机柜台</span>
+                    <span class="opacity-40">•</span>
+                    <span>チェックインデスク</span>
+                    <span class="opacity-40">•</span>
+                    <span>체크인 카운터</span>
+                    <span class="opacity-40">•</span>
+                    <span dir="rtl" class="font-serif">مكتب تسجيل الوصول</span>
+                  </span>
+                </span>
+                <p id="detail-desk-counter" class="text-base font-black text-white mt-1">-</p>
+              </div>
+              <span id="detail-dos-badge" class="hidden text-[9px] font-black bg-teal-800 border border-teal-600 px-2.5 py-1 rounded-lg text-white">
+                DoS: -
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-6">
+        <button onclick="closeDetailModal()" class="w-full py-4 bg-teal-700 hover:bg-teal-800 text-white rounded-2xl font-black uppercase text-xs tracking-widest transition-all shadow-md active:scale-95">
+          Tutup • Close • 关 • 閉 • 닫기 • إغلاق
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN PEMETAAN KOLOM -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl text-left space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b">
+        <h3 class="font-black text-sm uppercase tracking-wider text-slate-800 flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4"></i> Pemetaan Kolom • Column Mapping
+        </h3>
+        <button onclick="closeSettingsModal()" class="p-1 rounded-full hover:bg-slate-100 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom Flight / No. Penerbangan</label>
+          <select id="map-flight" onchange="handleMapChange('flight', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom Buka Desk</label>
+          <select id="map-buka" onchange="handleMapChange('buka', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom Tutup Desk</label>
+          <select id="map-tutup" onchange="handleMapChange('tutup', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom STD</label>
+          <select id="map-std" onchange="handleMapChange('std', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom DESK / Meja Check-in</label>
+          <select id="map-desk" onchange="handleMapChange('desk', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
+      </div>
+
+      <button onclick="closeSettingsModal()" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white rounded-xl font-bold uppercase text-xs tracking-wider transition-colors mt-4">
+        Simpan &amp; Tutup
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // --- KONFIGURASI SISTEM ---
+    const DEPARTURES_CONFIG = {
+      sheetId: '1haoHgbuAipGH-NQ1I55IEY66NgD6A6KFx38A_mAKdXo',
+      gid: '1882225664',
+      storageKey: 'CIC_DB_V43_DEPARTURES_LOCAL',
+      updateKey: 'CIC_DB_V43_DEPARTURES_TS',
+      mappingKey: 'CIC_MAP_DEPARTURES_V43'
+    };
+
+    // --- STATE APLIKASI ---
+    let appData = [];
+    let headers = [];
+    let loading = true;
+    let searchQuery = '';
+    let showClosed = false;
+    let showEmptyOnly = false;
+    let filterTodayDos = false;
+    let selectedRow = null;
+    let currentTime = new Date();
+    let toastTimeout = null;
+    let colMapping = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.mappingKey)) || {};
+
+    // --- INISIALISASI AWAL ---
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateOnlineStatus();
+      updateClock();
+      fetchData(false);
+
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+
+      // Update jam dan re-render list setiap 1 detik
+      setInterval(() => {
+        currentTime = new Date();
+        updateClock();
+        renderFlightList();
+        if (selectedRow) renderDetailModal(selectedRow);
+      }, 1000);
+    });
+
+    function updateOnlineStatus() {
+      const isOnline = navigator.onLine;
+      const dot = document.getElementById('online-dot');
+      const text = document.getElementById('online-text');
+      if (isOnline) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.innerHTML = '<span>Aktif</span><span class="opacity-40">•</span><span>Active</span>';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        text.innerHTML = '<span>Luar Talian</span><span class="opacity-40">•</span><span>Offline</span>';
+      }
+    }
+
+    function updateClock() {
+      const clockEl = document.getElementById('header-clock');
+      clockEl.textContent = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      const dosNum = getTodayDosNumber(currentTime);
+      document.getElementById('dos-label-top').textContent = `DoS ${dosNum} • Today`;
+      document.getElementById('today-dos-subtitle').innerHTML = `
+        <i data-lucide="calendar" class="w-2.5 h-2.5 text-teal-600"></i>
+        <span>Hari Ini: DoS ${dosNum} (${getDayNameFromDos(dosNum)})</span>
+      `;
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 4500);
+    }
+
+    // --- PARSER CSV ---
+    function parseCSVText(text) {
+      const lines = [];
+      let row = [];
+      let inQuotes = false;
+      let current = '';
+      
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const nextChar = text[i + 1];
+        
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          row.push(current.trim());
+          current = '';
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+          if (char === '\r' && nextChar === '\n') i++; 
+          row.push(current.trim());
+          if (row.some(val => val !== '')) lines.push(row);
+          row = [];
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      if (current || row.length > 0) {
+        row.push(current.trim());
+        lines.push(row);
+      }
+      return lines;
+    }
+
+    // --- FETCH DATA GOOGLE SHEETS ---
+    async function fetchData(forceSync = false) {
+      loading = true;
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin', 'text-teal-600');
+
+      const local = localStorage.getItem(DEPARTURES_CONFIG.storageKey);
+      const localAddedFlights = local ? JSON.parse(local).filter(item => item._isLocal) : [];
+
+      if (local && !forceSync) {
+        appData = JSON.parse(local);
+        extractHeaders();
+        loading = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin', 'text-teal-600');
+        renderFlightList();
+        return;
+      }
+
+      const CSV_URL = `https://docs.google.com/spreadsheets/d/${DEPARTURES_CONFIG.sheetId}/export?format=csv&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`;
+
+      try {
+        if (!navigator.onLine && !local) {
+          throw new Error("Tidak ada koneksi internet / No internet connection");
+        }
+
+        const resp = await fetch(CSV_URL);
+        if (!resp.ok) throw new Error(`Gagal akses server (HTTP ${resp.status})`);
+
+        const text = await resp.text();
+        if (text.includes('<!DOCTYPE html>') || text.includes('<title>Google Sheets - Sign in</title>')) {
+          throw new Error('Akses ditolak! Atur spreadsheet menjadi "Siapa saja yang memiliki link dapat melihat".');
+        }
+
+        const parsedLines = parseCSVText(text);
+        if (parsedLines.length <= 1) throw new Error("Data spreadsheet kosong.");
+
+        const headersRaw = parsedLines[0].map((h, index) => {
+          let cleanH = h.replace(/["\r]/g, '').trim();
+          return cleanH === '' ? `Kolom_${index + 1}` : cleanH;
+        });
+
+        const jsonData = parsedLines.slice(1).map((values, idx) => {
+          const obj = { _id: `id-${idx}-${Date.now()}` };
+          headersRaw.forEach((h, i) => {
+            obj[h] = values[i] ? values[i].replace(/["\r]/g, '').trim() : '';
+          });
+          return obj;
+        });
+
+        if (Object.keys(colMapping).length === 0) {
+          autoDetectMapping(headersRaw);
+        }
+
+        const mergedData = [...jsonData, ...localAddedFlights];
+        localStorage.setItem(DEPARTURES_CONFIG.storageKey, JSON.stringify(mergedData));
+        localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
+        
+        appData = mergedData;
+        extractHeaders();
+        if (forceSync) showToast("Database Berhasil Disinkronkan / Synced!");
+      } catch (err) {
+        if (local) {
+          appData = JSON.parse(local);
+          extractHeaders();
+          showToast("Error: Menggunakan data lokal simpanan.");
+        } else {
+          showToast(err.message || "Gagal mengunduh data.");
+          appData = [];
+        }
+      } finally {
+        loading = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin', 'text-teal-600');
+        renderFlightList();
+      }
+    }
+
+    function extractHeaders() {
+      if (appData.length > 0) {
+        headers = Object.keys(appData[0]).filter(k => k !== '_id' && k !== '_isLocal');
+      } else {
+        headers = [];
+      }
+      document.getElementById('stat-total').textContent = appData.length;
+    }
+
+    function autoDetectMapping(headersList) {
+      const detected = {
+        flight: headersList.find(h => /FLT|FLIGHT|REG|PESAWAT|NO/i.test(h)) || headersList[1] || '',
+        buka: headersList.find(h => /BUKA/i.test(h)) || '',
+        tutup: headersList.find(h => /TUTUP/i.test(h)) || '',
+        desk: headersList.find(h => /DESK|COUNTER|MEJA|GATE/i.test(h)) || '',
+        std: headersList.find(h => /^STD$/i.test(h)) || headersList.find(h => /STD|SCHEDULE/i.test(h)) || '',
+        dos: headersList.find(h => /DOS|DAY|HARI|OPERATIONAL/i.test(h)) || ''
+      };
+      colMapping = detected;
+      localStorage.setItem(DEPARTURES_CONFIG.mappingKey, JSON.stringify(detected));
+    }
+
+    // --- HELPER WAKTU & STATUS ---
+    function getTodayDosNumber(date) {
+      const day = date.getDay();
+      return day === 0 ? 7 : day;
+    }
+
+    function getDayNameFromDos(num) {
+      const names = {
+        1: 'Senin / Mon / 周一 / 월 / الاثنين',
+        2: 'Selasa / Tue / 周二 / 火 / الثلاثاء',
+        3: 'Rabu / Wed / 周三 / 水 / الأربعاء',
+        4: 'Kamis / Thu / 周四 / 木 / الخميس',
+        5: 'Jumat / Fri / 周五 / 金 / الجمعة',
+        6: 'Sabtu / Sat / 周六 / 土 / السبت',
+        7: 'Minggu / Sun / 周日 / 日 / الأحد'
+      };
+      return names[num] || `Hari ${num}`;
+    }
+
+    function checkOperatesToday(dosVal, targetDosNum) {
+      if (!dosVal || dosVal.trim() === '' || dosVal === '-') return true;
+      const str = String(dosVal).toLowerCase().trim();
+      if (
+        str.includes('daily') ||
+        str.includes('dily') ||
+        str.includes('1234567') ||
+        str.includes('setiap hari') ||
+        str.includes('tiap hari') ||
+        str.includes('everyday')
+      ) {
+        return true;
+      }
+      return str.includes(String(targetDosNum));
+    }
+
+    function getDeskTimeInfo(buka, tutup, stdVal, flightVal) {
+      if (!flightVal || flightVal.trim() === "" || flightVal === "---") {
+        return { status: 'IDLE', remainingMins: null };
+      }
+      
+      const getMinutesFromMidnight = (timeStr) => {
+        if (!timeStr || typeof timeStr !== 'string') return null;
+        const parts = timeStr.trim().split(':');
+        if (parts.length === 2) {
+          const h = parseInt(parts[0], 10);
+          const m = parseInt(parts[1], 10);
+          if (!isNaN(h) && !isNaN(m)) return h * 60 + m;
+        }
+        const clean = timeStr.replace(/[^0-9]/g, '');
+        if (clean.length === 3) {
+          return parseInt(clean.substring(0, 1), 10) * 60 + parseInt(clean.substring(1, 3), 10);
+        } else if (clean.length === 4) {
+          return parseInt(clean.substring(0, 2), 10) * 60 + parseInt(clean.substring(2, 4), 10);
+        }
+        return null;
+      };
+
+      const bMin = getMinutesFromMidnight(buka);
+      const tMin = getMinutesFromMidnight(tutup);
+      const sMin = getMinutesFromMidnight(stdVal);
+
+      if (bMin === null || tMin === null) {
+        return { status: 'ACTIVE', remainingMins: null };
+      }
+
+      let now = currentTime.getHours() * 60 + currentTime.getMinutes();
+
+      let adjustedT = tMin < bMin ? tMin + 1440 : tMin;
+      let adjustedS = sMin !== null ? (sMin < bMin ? sMin + 1440 : sMin) : adjustedT;
+      let adjustedNow = (now < bMin && (tMin < bMin || (sMin !== null && sMin < bMin))) ? now + 1440 : now;
+
+      if (adjustedNow < bMin) {
+        return { status: 'WAITING', remainingMins: null };
+      } else if (adjustedNow >= bMin && adjustedNow <= adjustedT) {
+        return { status: 'OPEN', remainingMins: adjustedT - adjustedNow };
+      } else if (adjustedNow > adjustedT && adjustedNow <= adjustedS && sMin !== null) {
+        return { status: 'BOARDING', remainingMins: adjustedS - adjustedNow };
+      } else {
+        return { status: 'CLOSED', remainingMins: null };
+      }
+    }
+
+    // --- KONTROL FILTER & PENCARIAN ---
+    function handleSearch(val) {
+      searchQuery = val;
+      renderFlightList();
+    }
+
+    function toggleFilterTodayDos() {
+      filterTodayDos = !filterTodayDos;
+      const btn = document.getElementById('btn-filter-dos');
+      const top = document.getElementById('dos-label-top');
+      const bottom = document.getElementById('dos-label-bottom');
+
+      if (filterTodayDos) {
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-teal-700 text-white border-teal-700 shadow-md shadow-teal-700/20';
+        top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-teal-100';
+        bottom.textContent = 'Hari Ini';
+      } else {
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-white border-slate-200 text-slate-400';
+        top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-slate-400';
+        bottom.textContent = 'Filter DoS';
+      }
+      renderFlightList();
+    }
+
+    function toggleShowEmptyOnly() {
+      showEmptyOnly = !showEmptyOnly;
+      const btn = document.getElementById('btn-filter-empty');
+      const top = document.getElementById('empty-label-top');
+      const bottom = document.getElementById('empty-label-bottom');
+
+      if (showEmptyOnly) {
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-rose-600 text-white border-rose-600 shadow-lg';
+        top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-rose-100';
+        bottom.textContent = 'Filtered';
+      } else {
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-white border-slate-200 text-slate-400';
+        top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-slate-400';
+        bottom.textContent = 'Filter';
+      }
+      renderFlightList();
+    }
+
+    function toggleShowClosed() {
+      showClosed = !showClosed;
+      renderFlightList();
+    }
+
+    // --- RENDER DAFTAR PENERBANGAN ---
+    function renderFlightList() {
+      const container = document.getElementById('flight-list-container');
+      const bukaKey = colMapping.buka || '';
+      const tutupKey = colMapping.tutup || '';
+      const flightKey = colMapping.flight || headers[1] || '';
+      const deskKey = colMapping.desk || '';
+      const stdKey = colMapping.std || headers.find(h => /^STD$/i.test(h)) || 'STD';
+      const dosKey = colMapping.dos || headers.find(h => /DOS|DAY|HARI/i.test(h)) || '';
+      const currentDosNum = getTodayDosNumber(currentTime);
+
+      // Visibilitas tombol Show All / Hide Closed
+      const toggleClosedBtn = document.getElementById('btn-toggle-closed');
+      if (!searchQuery && !showEmptyOnly && bukaKey && tutupKey) {
+        toggleClosedBtn.classList.remove('hidden');
+        toggleClosedBtn.classList.add('flex');
+        if (showClosed) {
+          toggleClosedBtn.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all active:scale-95 font-black text-[9px] tracking-widest uppercase italic bg-teal-600 text-white border-teal-600 shadow-md';
+          document.getElementById('toggle-closed-text').textContent = 'Hide Closed';
+          document.getElementById('toggle-closed-icon').setAttribute('data-lucide', 'eye');
+        } else {
+          toggleClosedBtn.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all active:scale-95 font-black text-[9px] tracking-widest uppercase italic bg-white text-slate-400 border-slate-200 shadow-sm';
+          document.getElementById('toggle-closed-text').textContent = 'Show All';
+          document.getElementById('toggle-closed-icon').setAttribute('data-lucide', 'eye-off');
+        }
+      } else {
+        toggleClosedBtn.classList.add('hidden');
+        toggleClosedBtn.classList.remove('flex');
+      }
+
+      if (loading && appData.length === 0) {
+        container.innerHTML = `
+          <div class="py-20 flex flex-col items-center justify-center opacity-50">
+            <i data-lucide="loader-2" class="w-10 h-10 mb-4 text-teal-600 animate-spin"></i>
+            <p class="text-xs font-black uppercase tracking-[0.3em]">Memuat Data • Loading...</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      // Penyaringan Data
+      const q = searchQuery.toLowerCase().trim();
+      let res = appData;
+
+      if (q) {
+        res = res.filter(item => Object.values(item).some(val => String(val).toLowerCase().includes(q)));
+      } else {
+        if (filterTodayDos && dosKey) {
+          res = res.filter(item => checkOperatesToday(item[dosKey], currentDosNum));
+        }
+
+        if (showEmptyOnly) {
+          res = res.filter(item => {
+            const f = item[flightKey];
+            return !f || f.trim() === "" || f === "---";
+          });
+        } else if (!showClosed && bukaKey && tutupKey) {
+          res = res.filter(item => {
+            const s = getDeskTimeInfo(item[bukaKey], item[tutupKey], item[stdKey] || item['STD'], item[flightKey]).status;
+            return s === 'OPEN' || s === 'BOARDING' || s === 'WAITING' || s === 'IDLE' || s === 'ACTIVE';
+          });
+        }
+      }
+
+      // Pengurutan Data
+      const sorted = [...res].sort((a, b) => {
+        const weight = { 'OPEN': 0, 'BOARDING': 1, 'WAITING': 2, 'ACTIVE': 3, 'IDLE': 4, 'CLOSED': 5 };
+        const sA = getDeskTimeInfo(a[bukaKey], a[tutupKey], a[stdKey] || a['STD'], a[flightKey]).status;
+        const sB = getDeskTimeInfo(b[bukaKey], b[tutupKey], b[stdKey] || b['STD'], b[flightKey]).status;
+        if (weight[sA] !== weight[sB]) return (weight[sA] ?? 9) - (weight[sB] ?? 9);
+        return (a[bukaKey] || '99').localeCompare(b[bukaKey] || '99');
+      });
+
+      if (sorted.length === 0) {
+        container.innerHTML = `
+          <div class="py-20 flex flex-col items-center justify-center opacity-20">
+            <i data-lucide="database" class="w-12 h-12 mb-4"></i>
+            <p class="text-xs font-black uppercase tracking-[0.3em]">Data Kosong • No Data</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = sorted.map(row => {
+        const valDesk = row[deskKey] || row['DESK'] || row['COUNTER'] || '';
+        const valDos = row[dosKey] || row['DOS'] || row['DAY'] || '';
+        const valStd = row[stdKey] || row['STD'] || '';
+        const timeInfo = getDeskTimeInfo(row[bukaKey], row[tutupKey], valStd, row[flightKey]);
+        const statusLabel = timeInfo.status;
+        const remainingMins = timeInfo.remainingMins;
+
+        const isOpen = statusLabel === 'OPEN';
+        const isBoarding = statusLabel === 'BOARDING';
+        const isWaiting = statusLabel === 'WAITING';
+        const isIdle = statusLabel === 'IDLE';
+        const isActiveOnly = statusLabel === 'ACTIVE';
+
+        let statusStyle = "bg-slate-100 border-slate-200 text-slate-400";
+        let indicatorColor = "bg-slate-200";
+
+        if (isOpen) {
+          statusStyle = "bg-emerald-50 border-emerald-100 text-emerald-700 shadow-[0_0_15px_rgba(16,185,129,0.1)]";
+          indicatorColor = "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)] animate-pulse";
+        } else if (isBoarding) {
+          statusStyle = "bg-blue-50 border-blue-100 text-blue-700 shadow-[0_0_15px_rgba(59,130,246,0.1)]";
+          indicatorColor = "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.4)] animate-pulse";
+        } else if (isWaiting) {
+          statusStyle = "bg-amber-50 border-amber-100 text-amber-700";
+          indicatorColor = "bg-amber-500";
+        } else if (isIdle) {
+          statusStyle = "bg-slate-100 border-slate-200 text-slate-500 italic";
+          indicatorColor = "bg-slate-300";
+        } else if (isActiveOnly) {
+          statusStyle = "bg-teal-50 border-teal-100 text-teal-700";
+          indicatorColor = "bg-teal-500";
+        }
+
+        const operatesToday = checkOperatesToday(valDos, currentDosNum);
+
+        let countdownHtml = '';
+        if (isOpen && remainingMins !== null) {
+          const badgeColor = remainingMins <= 15
+            ? 'bg-rose-600 text-white animate-pulse shadow-sm'
+            : remainingMins <= 30
+            ? 'bg-amber-500 text-white'
+            : 'bg-emerald-700 text-white';
+          countdownHtml = `
+            <span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none ${badgeColor}">
+              <i data-lucide="clock" class="w-2.5 h-2.5"></i>
+              <span>Tutup ${remainingMins}m lagi</span>
+            </span>
+          `;
+        } else if (isBoarding && remainingMins !== null) {
+          countdownHtml = `
+            <span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none bg-blue-600 text-white animate-pulse shadow-sm">
+              <i data-lucide="plane" class="w-2.5 h-2.5"></i>
+              <span>STD ${remainingMins}m lagi</span>
+            </span>
+          `;
+        }
+
+        return `
+          <div onclick="openDetailModal('${row._id}')" class="bg-white p-5 rounded-[2.2rem] border flex flex-col justify-between active:scale-[0.98] transition-all group cursor-pointer shadow-sm hover:shadow-lg relative overflow-hidden ${isOpen ? 'border-teal-500/20' : 'border-slate-100'}">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 ${indicatorColor}"></div>
+            <div class="w-full flex items-center justify-between">
+              <div class="flex-1 min-w-0 ml-1.5 text-left">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="text-[9px] font-black text-teal-700 uppercase bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-100/50 leading-none tracking-widest">
+                    ${escapeHtml(row[headers[0]] || 'ID')}
+                  </span>
+                  <span class="text-[11px] font-bold text-slate-400 uppercase tracking-tighter flex items-center gap-1.5">
+                    <i data-lucide="plane" class="w-3 h-3 opacity-30 text-teal-700"></i>
+                    ${isIdle ? '<span class="opacity-40 italic">Kosong • No Flight</span>' : escapeHtml(row[flightKey] || '---')}
+                  </span>
+                  ${valDos ? `
+                    <span class="text-[8px] font-black px-2 py-0.5 rounded-md leading-none tracking-widest ml-auto ${operatesToday ? 'bg-teal-800 text-white' : 'bg-slate-200 text-slate-500'}" title="Day of Service">
+                      DoS: ${escapeHtml(valDos)}
+                    </span>
+                  ` : ''}
+                </div>
+
+                <h3 class="text-[14px] font-black uppercase tracking-tight leading-none mb-3 ${isIdle ? 'text-slate-400' : 'text-slate-800'}">
+                  ${row[headers[1]] ? escapeHtml(row[headers[1]]) : '<span class="opacity-30 italic">Nama Maskapai Kosong</span>'}
+                </h3>
+
+                ${valDesk ? `
+                  <div class="flex flex-wrap gap-2 mb-3.5">
+                    <span class="text-[9px] font-black text-teal-800 bg-teal-50 border border-teal-100 px-2.5 py-1 rounded-lg leading-none tracking-tight flex items-center gap-1">
+                      <i data-lucide="tag" class="w-2.5 h-2.5"></i> DESK: ${escapeHtml(valDesk)}
+                    </span>
+                  </div>
+                ` : ''}
+
+                <div class="flex flex-wrap items-center gap-2">
+                  ${(row[bukaKey] || row[tutupKey] || valStd) ? `
+                    <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100 shadow-inner">
+                      <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
+                      <span class="text-[11px] font-black text-slate-600 tabular-nums leading-none pt-0.5">
+                        ${escapeHtml(row[bukaKey] || '--:--')} - ${escapeHtml(row[tutupKey] || '--:--')}
+                      </span>
+                      ${valStd ? `
+                        <span class="text-slate-300 font-bold">•</span>
+                        <span class="text-[11px] font-black text-teal-700 tabular-nums leading-none pt-0.5">
+                          STD ${escapeHtml(valStd)}
+                        </span>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+                  <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-black text-[9px] tracking-widest uppercase italic transition-all ${statusStyle}">
+                    <span>${statusLabel}</span>
+                    ${countdownHtml}
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-full transition-all shadow-inner ml-2 ${isOpen ? 'bg-teal-50 text-teal-600' : 'bg-slate-50 text-slate-200 group-hover:text-teal-600 group-hover:bg-teal-50'}">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // --- MODAL DETAIL FULL SCREEN ---
+    function openDetailModal(rowId) {
+      const row = appData.find(item => item._id === rowId);
+      if (!row) return;
+      selectedRow = row;
+      renderDetailModal(row);
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderDetailModal(row) {
+      const bukaKey = colMapping.buka || '';
+      const tutupKey = colMapping.tutup || '';
+      const flightKey = colMapping.flight || headers[1] || '';
+      const deskKey = colMapping.desk || '';
+      const stdKey = colMapping.std || headers.find(h => /^STD$/i.test(h)) || 'STD';
+      const dosKey = colMapping.dos || headers.find(h => /DOS|DAY|HARI/i.test(h)) || '';
+
+      const valStd = row[stdKey] || row['STD'] || '';
+      const info = getDeskTimeInfo(row[bukaKey], row[tutupKey], valStd, row[flightKey]);
+
+      document.getElementById('detail-flight-no').textContent = row[flightKey] || row['FLIGHT'] || 'N/A';
+      document.getElementById('detail-airline').textContent = row[headers[1]] || 'Unknown Airline';
+      document.getElementById('detail-desk-time').textContent = `${row[bukaKey] || '--:--'} - ${row[tutupKey] || '--:--'}`;
+      document.getElementById('detail-std-time').textContent = valStd || '--:--';
+      document.getElementById('detail-desk-counter').textContent = row[deskKey] || row['DESK'] || row['COUNTER'] || '-';
+
+      const dosBadge = document.getElementById('detail-dos-badge');
+      if (row[dosKey]) {
+        dosBadge.textContent = `DoS: ${row[dosKey]}`;
+        dosBadge.classList.remove('hidden');
+      } else {
+        dosBadge.classList.add('hidden');
+      }
+
+      const statusBadgeColor = info.status === 'OPEN'
+        ? 'bg-emerald-500/20 text-emerald-100 border-emerald-500/50'
+        : info.status === 'BOARDING'
+        ? 'bg-blue-500/20 text-blue-100 border-blue-500/50'
+        : 'bg-teal-900/60 text-white border-teal-500/30';
+
+      let extraBadge = '';
+      if (info.status === 'OPEN' && info.remainingMins !== null) {
+        extraBadge = `
+          <span class="text-[10px] font-black bg-rose-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm">
+            <i data-lucide="clock" class="w-3 h-3"></i> Tutup ${info.remainingMins}m
+          </span>
+        `;
+      } else if (info.status === 'BOARDING' && info.remainingMins !== null) {
+        extraBadge = `
+          <span class="text-[10px] font-black bg-blue-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm">
+            <i data-lucide="plane" class="w-3 h-3"></i> STD ${info.remainingMins}m
+          </span>
+        `;
+      }
+
+      document.getElementById('detail-status-badges').innerHTML = `
+        <span class="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-xl border ${statusBadgeColor}">
+          ${info.status}
+        </span>
+        ${extraBadge}
+      `;
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      selectedRow = null;
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // --- MODAL PENGATURAN PEMETAAN ---
+    function openSettingsModal() {
+      const fields = ['flight', 'buka', 'tutup', 'std', 'desk'];
+      fields.forEach(field => {
+        const select = document.getElementById(`map-${field}`);
+        if (!select) return;
+        const currentVal = colMapping[field] || '';
+        select.innerHTML = `<option value="">-- Auto Detect --</option>` +
+          headers.map(h => `<option value="${escapeHtml(h)}" ${h === currentVal ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('');
+      });
+
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleMapChange(fieldKey, headerValue) {
+      colMapping = { ...colMapping, [fieldKey]: headerValue };
+      localStorage.setItem(DEPARTURES_CONFIG.mappingKey, JSON.stringify(colMapping));
+      showToast("Pemetaan Kolom Diperbarui / Mapping Updated!");
+      renderFlightList();
+    }
+
+    function escapeHtml(unsafe) {
+      if (unsafe === null || unsafe === undefined) return '';
+      return String(unsafe)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
+```
