@@ -14,7 +14,6 @@
     body {
       font-family: 'Inter', sans-serif;
     }
-    /* Custom scrollbar hiding for cleaner UI */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -419,10 +418,16 @@
       </div>
 
       <div class="space-y-3 text-xs">
-        <div class="p-3 bg-teal-50/80 border border-teal-100 rounded-2xl space-y-1.5">
-          <label class="font-black text-teal-900 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-            <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Google Apps Script Web App URL
-          </label>
+        <!-- KONFIGURASI GOOGLE APPS SCRIPT WEB APP URL (UNTUK GITHUB PAGES) -->
+        <div class="p-3.5 bg-teal-50/90 border border-teal-200 rounded-2xl space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-black text-teal-900 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Google Apps Script Web App URL
+            </label>
+            <button type="button" onclick="resetDefaultGasUrl()" class="text-[8.5px] font-black uppercase px-2 py-0.5 rounded-lg bg-teal-700 text-white hover:bg-teal-800 transition-colors">
+              Default URL
+            </button>
+          </div>
           <input 
             type="url" 
             id="map-gas-url" 
@@ -431,7 +436,58 @@
             class="w-full p-2.5 bg-white border border-teal-200 rounded-xl font-medium text-slate-800 focus:ring-2 focus:ring-teal-500 outline-none"
           />
           <p class="text-[9px] text-teal-700 leading-snug">
-            Tempel URL Web App dari <b>Code.gs</b> agar fitur Tambah, Edit, dan Hapus langsung tersimpan ke Google Sheets.
+            Terhubung otomatis saat di-hosting di <b>GitHub Pages</b> sehingga Tambah, Edit, dan Hapus langsung tersimpan ke Google Sheets.
+          </p>
+        </div>
+
+        <!-- KONFIGURASI DATABASE GITHUB -->
+        <div class="p-3.5 bg-slate-900 text-white rounded-2xl space-y-2.5 shadow-md">
+          <div class="flex items-center justify-between">
+            <label class="font-black text-emerald-400 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+              <i data-lucide="github" class="w-3.5 h-3.5"></i> GitHub Repository Database
+            </label>
+            <span id="github-status-badge" class="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
+              Mode Lokal / CSV
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[9px] font-bold text-slate-400 block mb-0.5">GitHub Owner / User</label>
+              <input type="text" id="gh-owner" placeholder="username" onchange="handleGithubConfigChange()" class="w-full p-2 bg-white/10 border border-white/15 rounded-xl font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-400">
+            </div>
+            <div>
+              <label class="text-[9px] font-bold text-slate-400 block mb-0.5">Nama Repository</label>
+              <input type="text" id="gh-repo" placeholder="cic-t3-winter" onchange="handleGithubConfigChange()" class="w-full p-2 bg-white/10 border border-white/15 rounded-xl font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-400">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[9px] font-bold text-slate-400 block mb-0.5">Branch</label>
+              <input type="text" id="gh-branch" placeholder="main" value="main" onchange="handleGithubConfigChange()" class="w-full p-2 bg-white/10 border border-white/15 rounded-xl font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-400">
+            </div>
+            <div>
+              <label class="text-[9px] font-bold text-slate-400 block mb-0.5">File Database JSON</label>
+              <input type="text" id="gh-path" placeholder="database.json" value="database.json" onchange="handleGithubConfigChange()" class="w-full p-2 bg-white/10 border border-white/15 rounded-xl font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[9px] font-bold text-slate-400 block mb-0.5">GitHub Personal Access Token (Untuk Simpan Edit/Hapus)</label>
+            <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxx atau github_pat_..." onchange="handleGithubConfigChange()" class="w-full p-2 bg-white/10 border border-white/15 rounded-xl font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-400">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="pushCurrentDataToGithub()" class="py-2 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-[9px] uppercase tracking-wider transition-colors flex items-center justify-center gap-1">
+              <i data-lucide="upload-cloud" class="w-3 h-3"></i> Sync ke GitHub
+            </button>
+            <button type="button" onclick="downloadDatabaseJson()" class="py-2 px-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-black text-[9px] uppercase tracking-wider transition-colors flex items-center justify-center gap-1">
+              <i data-lucide="download" class="w-3 h-3"></i> Unduh JSON
+            </button>
+          </div>
+          <p class="text-[8.5px] text-slate-400 leading-snug">
+            Opsional: Isi Token (izin <i>Contents: Read &amp; Write</i>) jika ingin mem-backup data ke file <b>database.json</b> di repo GitHub.
           </p>
         </div>
 
@@ -477,12 +533,36 @@
     const DEPARTURES_CONFIG = {
       sheetId: '1haoHgbuAipGH-NQ1I55IEY66NgD6A6KFx38A_mAKdXo',
       gid: '1882225664',
+      defaultGasUrl: 'https://script.google.com/macros/s/AKfycbwoCtv7F6c49JbwpJLbL5Nwsmj7FZIOQ4E6m86o0DbJxRJQhV9MK7s0u1bKGRh9IIiN/exec',
       storageKey: 'CIC_DB_V43_DEPARTURES_LOCAL',
       deletedKey: 'CIC_DB_V43_DEPARTURES_DELETED',
       updateKey: 'CIC_DB_V43_DEPARTURES_TS',
       mappingKey: 'CIC_MAP_DEPARTURES_V43',
-      gasUrlKey: 'CIC_GAS_WEBAPP_URL_V43'
+      gasUrlKey: 'CIC_GAS_WEBAPP_URL_V43',
+      githubConfigKey: 'CIC_GITHUB_DB_CONFIG_V43'
     };
+
+    function getDefaultGithubConfig() {
+      let owner = '';
+      let repo = '';
+      try {
+        const host = window.location.hostname || '';
+        const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+        if (host.endsWith('.github.io')) {
+          owner = host.replace('.github.io', '');
+          if (pathParts.length > 0) {
+            repo = pathParts[0];
+          }
+        }
+      } catch (e) {}
+      return {
+        owner: owner,
+        repo: repo,
+        branch: 'main',
+        path: 'database.json',
+        token: ''
+      };
+    }
 
     // --- STATE APLIKASI ---
     let appData = [];
@@ -494,111 +574,139 @@
     let filterTodayDos = false;
     let selectedRow = null;
     let currentTime = new Date();
+    let toastTimer = null;
+
     let colMapping = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.mappingKey)) || {};
-    let gasWebAppUrl = localStorage.getItem(DEPARTURES_CONFIG.gasUrlKey) || '';
-    const isHostedInGas = typeof google !== 'undefined' && google.script && google.script.run;
+    let gasWebAppUrl = localStorage.getItem(DEPARTURES_CONFIG.gasUrlKey) || DEPARTURES_CONFIG.defaultGasUrl;
+    let githubConfig = Object.assign(
+      {},
+      getDefaultGithubConfig(),
+      JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.githubConfigKey)) || {}
+    );
 
-    // --- INISIALISASI APLIKASI ---
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof lucide !== 'undefined') {
-        lucide.createIcons();
-      }
-      updateClockAndDate();
-      updateOnlineStatus();
+    const isHostedInGas = typeof window.google !== 'undefined' && window.google.script && window.google.script.run;
 
-      window.addEventListener('online', updateOnlineStatus);
-      window.addEventListener('offline', updateOnlineStatus);
-
-      setInterval(() => {
-        currentTime = new Date();
-        updateClockAndDate();
-        if (!loading && appData.length > 0) {
-          renderFlightList();
-          if (selectedRow) {
-            renderDetailModal(selectedRow);
-          }
+    function runGasServer(funcName, ...args) {
+      return new Promise((resolve, reject) => {
+        if (!isHostedInGas) {
+          reject(new Error('Aplikasi tidak dijalankan di dalam Google Apps Script.'));
+          return;
         }
-      }, 10000);
-
-      // Update tampilan jam setiap detik
-      setInterval(() => {
-        const now = new Date();
-        const clockEl = document.getElementById('header-clock');
-        if (clockEl) {
-          clockEl.textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-        }
-      }, 1000);
-
-      fetchData();
-    });
-
-    function updateClockAndDate() {
-      currentTime = new Date();
-      const clockEl = document.getElementById('header-clock');
-      if (clockEl) {
-        clockEl.textContent = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-      }
-      const dosNum = getTodayDosNumber(currentTime);
-      const dosTopEl = document.getElementById('dos-label-top');
-      if (dosTopEl) {
-        dosTopEl.textContent = `DoS ${dosNum} • Today`;
-      }
-      const subtitleEl = document.getElementById('today-dos-subtitle');
-      if (subtitleEl) {
-        subtitleEl.innerHTML = `<i data-lucide="calendar" class="w-2.5 h-2.5 text-teal-600"></i><span>Hari Ini: DoS ${dosNum} (${getDayNameFromDos(dosNum)})</span>`;
-        if (typeof lucide !== 'undefined') {
-          lucide.createIcons({ root: subtitleEl });
-        }
-      }
-    }
-
-    function updateOnlineStatus() {
-      const dot = document.getElementById('online-dot');
-      const text = document.getElementById('online-text');
-      if (!dot || !text) return;
-      if (navigator.onLine) {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-        text.innerHTML = '<span>Aktif</span><span class="opacity-40">•</span><span>Active</span>';
-      } else {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
-        text.innerHTML = '<span>Offline</span><span class="opacity-40">•</span><span>Lokal</span>';
-      }
-    }
-
-    let toastTimeout = null;
-    function showToast(msg) {
-      const banner = document.getElementById('toast-banner');
-      const msgEl = document.getElementById('toast-message');
-      if (!banner || !msgEl) return;
-      msgEl.textContent = msg;
-      banner.classList.remove('hidden');
-      banner.classList.add('flex');
-      if (toastTimeout) clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        banner.classList.add('hidden');
-        banner.classList.remove('flex');
-      }, 4500);
-    }
-
-    function extractHeaders() {
-      if (!appData || appData.length === 0) {
-        headers = [];
-        return;
-      }
-      const keySet = new Set();
-      appData.forEach(item => {
-        Object.keys(item).forEach(k => {
-          if (!k.startsWith('_')) keySet.add(k);
-        });
+        window.google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)[funcName](...args);
       });
-      headers = Array.from(keySet);
+    }
+
+    function isGithubReadEnabled() {
+      return Boolean(githubConfig.owner && githubConfig.repo && githubConfig.path);
+    }
+
+    function isGithubWriteEnabled() {
+      return Boolean(isGithubReadEnabled() && githubConfig.token);
+    }
+
+    async function fetchFromGithubRepo() {
+      const { owner, repo, branch, path, token } = githubConfig;
+      const cleanPath = path.replace(/^\/+/, '');
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}?ref=${encodeURIComponent(branch || 'main')}&t=${Date.now()}`;
+
+      const reqHeaders = { Accept: 'application/vnd.github.v3+json' };
+      if (token) {
+        reqHeaders.Authorization = `Bearer ${token}`;
+      }
+
+      const resp = await fetch(apiUrl, { headers: reqHeaders });
+      if (!resp.ok) {
+        throw new Error(`Gagal membaca database.json dari GitHub (HTTP ${resp.status})`);
+      }
+
+      const payload = await resp.json();
+      if (!payload || !payload.content) return [];
+
+      const binary = atob(payload.content.replace(/\s/g, ''));
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      const decodedText = new TextDecoder('utf-8').decode(bytes);
+      const parsed = JSON.parse(decodedText);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    async function syncDataToGithub(commitMessage) {
+      if (!isGithubWriteEnabled()) {
+        return { status: 'error', message: 'Konfigurasi GitHub atau Token belum lengkap.' };
+      }
+
+      const { owner, repo, branch, path, token } = githubConfig;
+      const cleanPath = path.replace(/^\/+/, '');
+      const branchName = branch || 'main';
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}`;
+
+      try {
+        let sha = null;
+        const getResp = await fetch(`${apiUrl}?ref=${encodeURIComponent(branchName)}&t=${Date.now()}`, {
+          headers: {
+            Accept: 'application/vnd.github.v3+json',
+            Authorization: `Bearer ${token}`
+          }
+        });
+        if (getResp.ok) {
+          const existingMeta = await getResp.json();
+          sha = existingMeta.sha || null;
+        }
+
+        const cleanRows = appData.map(item => {
+          const cleanObj = {};
+          Object.keys(item).forEach(k => {
+            if (!k.startsWith('_')) cleanObj[k] = item[k];
+          });
+          return cleanObj;
+        });
+
+        const jsonStr = JSON.stringify(cleanRows, null, 2);
+        const utf8Bytes = new TextEncoder().encode(jsonStr);
+        let binaryStr = '';
+        for (let i = 0; i < utf8Bytes.length; i++) {
+          binaryStr += String.fromCharCode(utf8Bytes[i]);
+        }
+        const base64Content = btoa(binaryStr);
+
+        const putBody = {
+          message: commitMessage || 'Update CIC T3 WINTER database',
+          content: base64Content,
+          branch: branchName
+        };
+        if (sha) putBody.sha = sha;
+
+        const putResp = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: {
+            Accept: 'application/vnd.github.v3+json',
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(putBody)
+        });
+
+        if (!putResp.ok) {
+          const errJson = await putResp.json().catch(() => ({}));
+          return { status: 'error', message: errJson.message || `HTTP ${putResp.status}` };
+        }
+
+        return { status: 'success' };
+      } catch (err) {
+        return { status: 'error', message: err.message || String(err) };
+      }
     }
 
     function saveLocalData() {
-      try {
-        localStorage.setItem(DEPARTURES_CONFIG.storageKey, JSON.stringify(appData));
-      } catch (e) {
-        console.error('Gagal menyimpan ke localStorage:', e);
+      localStorage.setItem(DEPARTURES_CONFIG.storageKey, JSON.stringify(appData));
+    }
+
+    function extractHeaders() {
+      if (appData.length > 0) {
+        headers = Object.keys(appData[0]).filter(k => !k.startsWith('_'));
+      } else {
+        headers = ['ID', 'AIRLINE', 'FLIGHT', 'DESK', 'DoS', 'BUKA', 'TUTUP', 'STD'];
       }
     }
 
@@ -632,6 +740,7 @@
           current += char;
         }
       }
+
       if (current || row.length > 0) {
         row.push(current.trim());
         if (row.some(val => val !== '')) lines.push(row);
@@ -639,20 +748,68 @@
       return lines;
     }
 
-    function runGasServer(funcName, arg = null) {
-      return new Promise((resolve, reject) => {
-        const runner = google.script.run
-          .withSuccessHandler(res => resolve(res))
-          .withFailureHandler(err => reject(err));
-        if (arg !== null) {
-          runner[funcName](arg);
-        } else {
-          runner[funcName]();
-        }
-      });
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      if (!banner || !msgEl) return;
+      msgEl.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 5000);
     }
 
-    // --- FETCH DATA GOOGLE SHEETS ---
+    function updateOnlineStatus() {
+      const dot = document.getElementById('online-dot');
+      const text = document.getElementById('online-text');
+      if (!dot || !text) return;
+      if (navigator.onLine) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.innerHTML = '<span>Aktif</span><span class="opacity-40">•</span><span>Active</span>';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        text.innerHTML = '<span>Offline</span><span class="opacity-40">•</span><span>Lokal</span>';
+      }
+    }
+
+    function updateClockAndDos() {
+      currentTime = new Date();
+      const clockEl = document.getElementById('header-clock');
+      if (clockEl) {
+        clockEl.textContent = currentTime.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+      }
+
+      const dosNum = getTodayDosNumber(currentTime);
+      const dosTop = document.getElementById('dos-label-top');
+      if (dosTop) {
+        dosTop.textContent = `DoS ${dosNum} • Today`;
+      }
+
+      const subtitle = document.getElementById('today-dos-subtitle');
+      if (subtitle) {
+        const span = subtitle.querySelector('span');
+        if (span) {
+          span.textContent = `Hari Ini: DoS ${dosNum} (${getDayNameFromDos(dosNum)})`;
+        }
+      }
+
+      if (appData.length > 0) {
+        renderFlightList();
+        if (selectedRow) {
+          const freshRow = appData.find(r => r._id === selectedRow._id);
+          if (freshRow) renderDetailModal(freshRow);
+        }
+      }
+    }
+
+    // --- FETCH & SINKRONISASI DATA ---
     async function fetchData(forceSync = false) {
       loading = true;
       const refreshIcon = document.getElementById('refresh-icon');
@@ -661,7 +818,7 @@
       const localRaw = localStorage.getItem(DEPARTURES_CONFIG.storageKey);
       const localData = localRaw ? JSON.parse(localRaw) : [];
 
-      if (localData.length > 0 && !forceSync && !isHostedInGas) {
+      if (localData.length > 0 && !forceSync && !isHostedInGas && !gasWebAppUrl && !isGithubReadEnabled()) {
         appData = localData;
         extractHeaders();
         loading = false;
@@ -677,7 +834,7 @@
 
         // Mode 1: Dihosting langsung di Google Apps Script (google.script.run)
         if (isHostedInGas) {
-          const result = await runGasServer('getFlightDataFromServer');
+          const result = await runGasServer('getFlightDataFromServer', Number(DEPARTURES_CONFIG.gid));
           if (!result || result.status !== 'success') {
             throw new Error((result && result.message) || 'Gagal membaca data dari server Apps Script.');
           }
@@ -708,44 +865,87 @@
           return;
         }
 
-        // Mode 2: Web App URL eksternal diatur di Settings
-        if (gasWebAppUrl) {
-          const separator = gasWebAppUrl.includes('?') ? '&' : '?';
-          const resp = await fetch(`${gasWebAppUrl}${separator}action=getData&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`);
-          if (!resp.ok) throw new Error(`Gagal akses Web App Apps Script (HTTP ${resp.status})`);
-          const result = await resp.json();
-
-          if (result.status !== 'success') {
-            throw new Error(result.message || 'Gagal membaca data dari Apps Script.');
-          }
-
-          const headersRaw = result.headers || [];
-          const rowsRaw = result.rows || [];
-
-          const jsonData = rowsRaw.map((r, idx) => {
-            const obj = {
-              _id: `gas-${r._sheetRowNumber || idx}-${Date.now()}`,
-              _sheetRowNumber: r._sheetRowNumber || (idx + 2)
-            };
-            headersRaw.forEach(h => {
-              obj[h] = r[h] !== undefined ? String(r[h]).trim() : '';
+        // Mode 2: Web App URL Apps Script (Utama saat di-hosting di GitHub Pages)
+        if (gasWebAppUrl && navigator.onLine) {
+          try {
+            const separator = gasWebAppUrl.includes('?') ? '&' : '?';
+            const resp = await fetch(`${gasWebAppUrl}${separator}action=getData&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`, {
+              method: 'GET',
+              redirect: 'follow'
             });
-            return obj;
-          });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const rawText = await resp.text();
+            if (rawText.trim().startsWith('<')) {
+              throw new Error('Respons Web App berupa HTML (pastikan deployment Apps Script disetel ke Anyone).');
+            }
+            const result = JSON.parse(rawText);
 
-          if (Object.keys(colMapping).length === 0 && headersRaw.length > 0) {
-            autoDetectMapping(headersRaw);
+            if (result.status !== 'success') {
+              throw new Error(result.message || 'Gagal membaca data dari Apps Script.');
+            }
+
+            const headersRaw = result.headers || [];
+            const rowsRaw = result.rows || [];
+
+            const jsonData = rowsRaw.map((r, idx) => {
+              const obj = {
+                _id: `gas-${r._sheetRowNumber || idx}-${Date.now()}`,
+                _sheetRowNumber: r._sheetRowNumber || (idx + 2)
+              };
+              headersRaw.forEach(h => {
+                obj[h] = r[h] !== undefined ? String(r[h]).trim() : '';
+              });
+              return obj;
+            });
+
+            if (Object.keys(colMapping).length === 0 && headersRaw.length > 0) {
+              autoDetectMapping(headersRaw);
+            }
+
+            appData = jsonData;
+            localStorage.removeItem(DEPARTURES_CONFIG.deletedKey);
+            saveLocalData();
+            localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
+            if (forceSync) showToast("Terhubung & tersinkron dengan Google Apps Script!");
+            return;
+          } catch (gasErr) {
+            console.warn('Apps Script GET fallback:', gasErr.message);
           }
-
-          appData = jsonData;
-          localStorage.removeItem(DEPARTURES_CONFIG.deletedKey);
-          saveLocalData();
-          localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
-          if (forceSync) showToast("Tersinkron langsung dengan Google Apps Script!");
-          return;
         }
 
-        // Mode 3: Fallback CSV publik
+        // Mode 3: Database GitHub Repository (database.json) jika Web App tidak tersedia
+        if (isGithubReadEnabled() && navigator.onLine) {
+          try {
+            const ghRows = await fetchFromGithubRepo();
+            if (ghRows && ghRows.length > 0) {
+              const headersRaw = Object.keys(ghRows[0]).filter(k => !k.startsWith('_'));
+              const jsonData = ghRows.map((r, idx) => {
+                const obj = {
+                  _id: `gh-${idx}-${Date.now()}`,
+                  _githubIndex: idx
+                };
+                headersRaw.forEach(h => {
+                  obj[h] = r[h] !== undefined ? String(r[h]).trim() : '';
+                });
+                return obj;
+              });
+
+              if (Object.keys(colMapping).length === 0 && headersRaw.length > 0) {
+                autoDetectMapping(headersRaw);
+              }
+
+              appData = jsonData;
+              saveLocalData();
+              localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
+              if (forceSync) showToast("Database GitHub Berhasil Disinkronkan!");
+              return;
+            }
+          } catch (ghErr) {
+            console.warn('GitHub GET fallback:', ghErr.message);
+          }
+        }
+
+        // Mode 4: Fallback CSV publik
         const csvUrl = `https://docs.google.com/spreadsheets/d/${DEPARTURES_CONFIG.sheetId}/export?format=csv&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`;
         const resp = await fetch(csvUrl);
         if (!resp.ok) throw new Error(`Gagal akses server Google (HTTP ${resp.status})`);
@@ -883,9 +1083,29 @@
     }
 
     // --- LOGIKA STATUS & COUNTDOWN DESK ---
+    function normalizeTimeForInput(timeStr) {
+      if (!timeStr) return '';
+      const str = String(timeStr).trim().replace('.', ':');
+      const parts = str.split(':');
+      if (parts.length >= 2) {
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        if (!isNaN(h) && !isNaN(m) && h >= 0 && h < 24 && m >= 0 && m < 60) {
+          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+      }
+      const clean = str.replace(/[^0-9]/g, '');
+      if (clean.length === 3) {
+        return `0${clean.substring(0, 1)}:${clean.substring(1, 3)}`;
+      } else if (clean.length === 4) {
+        return `${clean.substring(0, 2)}:${clean.substring(2, 4)}`;
+      }
+      return '';
+    }
+
     function getMinutesFromMidnight(timeStr) {
       if (!timeStr || typeof timeStr !== 'string') return null;
-      const parts = timeStr.trim().split(':');
+      const parts = timeStr.trim().replace('.', ':').split(':');
       if (parts.length >= 2) {
         const h = parseInt(parts[0], 10);
         const m = parseInt(parts[1], 10);
@@ -1256,9 +1476,7 @@
       const stdMins = getMinutesFromMidnight(stdVal);
       if (stdMins === null) return;
 
-      // Narrow body: 2.5 jam (150 menit) sebelum STD; Wide body: 3 jam (180 menit) sebelum STD
       const openOffset = aircraftType === 'wide' ? 180 : 150;
-      // Tutup desk standar: 40 menit sebelum STD
       const closeOffset = 40;
 
       document.getElementById('form-buka').value = formatMinutesToHHMM(stdMins - openOffset);
@@ -1280,9 +1498,9 @@
         document.getElementById('form-airline').value = rowToEdit[airlineKey] || '';
         document.getElementById('form-desk').value = rowToEdit[deskKey] || '';
         document.getElementById('form-dos').value = rowToEdit[dosKey] || '1234567';
-        document.getElementById('form-std').value = rowToEdit[stdKey] || '';
-        document.getElementById('form-buka').value = rowToEdit[bukaKey] || '';
-        document.getElementById('form-tutup').value = rowToEdit[tutupKey] || '';
+        document.getElementById('form-std').value = normalizeTimeForInput(rowToEdit[stdKey]);
+        document.getElementById('form-buka').value = normalizeTimeForInput(rowToEdit[bukaKey]);
+        document.getElementById('form-tutup').value = normalizeTimeForInput(rowToEdit[tutupKey]);
       } else {
         titleEl.textContent = 'Tambah Data Penerbangan';
         document.getElementById('form-row-id').value = '';
@@ -1311,7 +1529,6 @@
       if (!navigator.onLine) return null;
       const bodyWithGid = { ...payload, gid: Number(DEPARTURES_CONFIG.gid) };
 
-      // Jika aplikasi dijalankan di dalam Web App Google Apps Script
       if (isHostedInGas) {
         try {
           return await runGasServer('mutateFlightDataOnServer', bodyWithGid);
@@ -1321,7 +1538,6 @@
         }
       }
 
-      // Jika dijalankan di luar Apps Script menggunakan Web App URL
       if (!gasWebAppUrl) return null;
       try {
         const resp = await fetch(gasWebAppUrl, {
@@ -1331,6 +1547,9 @@
           body: JSON.stringify(bodyWithGid)
         });
         const text = await resp.text();
+        if (text.trim().startsWith('<')) {
+          return { status: 'error', message: 'Web App mengembalikan HTML. Pastikan akses deployment disetel ke Anyone.' };
+        }
         return JSON.parse(text);
       } catch (err) {
         console.error('GAS Sync Error:', err);
@@ -1386,8 +1605,17 @@
             });
             if (res && res.status === 'success') {
               showToast("Baris Spreadsheet berhasil diperbarui!");
+              if (isGithubWriteEnabled()) syncDataToGithub(`Edit penerbangan ${flightVal}`);
             } else if (res && res.status === 'error') {
               showToast("Tersimpan lokal (Cloud error: " + res.message + ")");
+            }
+          } else if (isGithubWriteEnabled()) {
+            showToast("Menyimpan perubahan ke GitHub...");
+            const ghRes = await syncDataToGithub(`Edit penerbangan ${flightVal}`);
+            if (ghRes && ghRes.status === 'success') {
+              showToast("Database GitHub berhasil diperbarui!");
+            } else if (ghRes && ghRes.status === 'error') {
+              showToast("Tersimpan lokal (GitHub error: " + ghRes.message + ")");
             }
           } else {
             showToast("Data penerbangan diperbarui!");
@@ -1415,8 +1643,19 @@
             newRow._sheetRowNumber = res.rowNumber;
             saveLocalData();
             showToast("Data baru berhasil masuk ke Google Sheets!");
+            if (isGithubWriteEnabled()) syncDataToGithub(`Tambah penerbangan ${flightVal}`);
           } else if (res && res.status === 'error') {
             showToast("Tersimpan lokal (Cloud error: " + res.message + ")");
+          }
+        } else if (isGithubWriteEnabled()) {
+          showToast("Menyimpan data baru ke GitHub...");
+          const ghRes = await syncDataToGithub(`Tambah penerbangan ${flightVal}`);
+          if (ghRes && ghRes.status === 'success') {
+            newRow._isLocal = false;
+            saveLocalData();
+            showToast("Data baru berhasil tersimpan di GitHub!");
+          } else if (ghRes && ghRes.status === 'error') {
+            showToast("Tersimpan lokal (GitHub error: " + ghRes.message + ")");
           }
         } else {
           showToast("Data penerbangan baru ditambahkan!");
@@ -1468,16 +1707,92 @@
         });
         if (res && res.status === 'success') {
           showToast("Baris berhasil dihapus dari Spreadsheet!");
-          if (isHostedInGas) fetchData(true);
+          if (isGithubWriteEnabled()) syncDataToGithub("Hapus jadwal penerbangan");
+          fetchData(true);
         } else if (res && res.status === 'error') {
           showToast("Terhapus lokal (Cloud error: " + res.message + ")");
+        }
+      } else if (isGithubWriteEnabled()) {
+        showToast("Menghapus data dari GitHub...");
+        const ghRes = await syncDataToGithub("Hapus jadwal penerbangan");
+        if (ghRes && ghRes.status === 'success') {
+          showToast("Data berhasil dihapus dari GitHub!");
+        } else if (ghRes && ghRes.status === 'error') {
+          showToast("Terhapus lokal (GitHub error: " + ghRes.message + ")");
         }
       } else {
         showToast("Data penerbangan dihapus!");
       }
     }
 
-    // --- SETTINGS MODAL ---
+    // --- SETTINGS MODAL & GITHUB HELPERS ---
+    function updateGithubStatusBadge() {
+      const badge = document.getElementById('github-status-badge');
+      if (!badge) return;
+      if (isGithubWriteEnabled()) {
+        badge.textContent = 'Read & Write Aktif';
+        badge.className = 'text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else if (isGithubReadEnabled()) {
+        badge.textContent = 'Read-Only (Publik)';
+        badge.className = 'text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        badge.textContent = 'Mode Lokal / CSV';
+        badge.className = 'text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-300';
+      }
+    }
+
+    function handleGithubConfigChange() {
+      githubConfig = {
+        owner: (document.getElementById('gh-owner').value || '').trim(),
+        repo: (document.getElementById('gh-repo').value || '').trim(),
+        branch: (document.getElementById('gh-branch').value || 'main').trim() || 'main',
+        path: (document.getElementById('gh-path').value || 'database.json').trim() || 'database.json',
+        token: (document.getElementById('gh-token').value || '').trim()
+      };
+      localStorage.setItem(DEPARTURES_CONFIG.githubConfigKey, JSON.stringify(githubConfig));
+      updateGithubStatusBadge();
+      showToast("Konfigurasi GitHub disimpan!");
+    }
+
+    async function pushCurrentDataToGithub() {
+      handleGithubConfigChange();
+      if (!isGithubWriteEnabled()) {
+        showToast("Isi GitHub Owner, Nama Repo, dan Personal Access Token terlebih dahulu!");
+        return;
+      }
+      if (appData.length === 0) {
+        showToast("Tidak ada data untuk diunggah ke GitHub.");
+        return;
+      }
+      showToast("Mengunggah seluruh database ke GitHub...");
+      const res = await syncDataToGithub("Sync database CIC T3 WINTER ke GitHub");
+      if (res && res.status === 'success') {
+        showToast(`Berhasil! ${appData.length} jadwal penerbangan tersimpan di GitHub.`);
+      } else {
+        showToast("Gagal sync ke GitHub: " + ((res && res.message) || 'Periksa token/repo Anda'));
+      }
+    }
+
+    function downloadDatabaseJson() {
+      const cleanRows = appData.map(item => {
+        const cleanObj = {};
+        Object.keys(item).forEach(k => {
+          if (!k.startsWith('_')) cleanObj[k] = item[k];
+        });
+        return cleanObj;
+      });
+      const blob = new Blob([JSON.stringify(cleanRows, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (githubConfig.path || 'database.json').split('/').pop();
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("File database.json berhasil diunduh!");
+    }
+
     function populateSelectOptions(selectId, selectedVal) {
       const sel = document.getElementById(selectId);
       if (!sel) return;
@@ -1486,6 +1801,13 @@
     }
 
     function openSettingsModal() {
+      document.getElementById('gh-owner').value = githubConfig.owner || '';
+      document.getElementById('gh-repo').value = githubConfig.repo || '';
+      document.getElementById('gh-branch').value = githubConfig.branch || 'main';
+      document.getElementById('gh-path').value = githubConfig.path || 'database.json';
+      document.getElementById('gh-token').value = githubConfig.token || '';
+      updateGithubStatusBadge();
+
       document.getElementById('map-gas-url').value = gasWebAppUrl;
       populateSelectOptions('map-flight', colMapping.flight || '');
       populateSelectOptions('map-buka', colMapping.buka || '');
@@ -1513,12 +1835,32 @@
       if (gasWebAppUrl) fetchData(true);
     }
 
+    function resetDefaultGasUrl() {
+      gasWebAppUrl = DEPARTURES_CONFIG.defaultGasUrl;
+      localStorage.setItem(DEPARTURES_CONFIG.gasUrlKey, gasWebAppUrl);
+      const inputEl = document.getElementById('map-gas-url');
+      if (inputEl) inputEl.value = gasWebAppUrl;
+      showToast("URL Web App default dipulihkan!");
+      fetchData(true);
+    }
+
     function handleMapChange(key, value) {
       colMapping = { ...colMapping, [key]: value };
       localStorage.setItem(DEPARTURES_CONFIG.mappingKey, JSON.stringify(colMapping));
       renderFlightList();
       showToast("Pemetaan kolom diperbarui!");
     }
+
+    // --- INISIALISASI APLIKASI ---
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      updateOnlineStatus();
+      updateClockAndDos();
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+      setInterval(updateClockAndDos, 1000);
+      fetchData();
+    });
   </script>
 </body>
 </html>
