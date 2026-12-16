@@ -419,6 +419,22 @@
       </div>
 
       <div class="space-y-3 text-xs">
+        <div class="p-3 bg-teal-50/80 border border-teal-100 rounded-2xl space-y-1.5">
+          <label class="font-black text-teal-900 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Google Apps Script Web App URL
+          </label>
+          <input 
+            type="url" 
+            id="map-gas-url" 
+            placeholder="https://script.google.com/macros/s/.../exec"
+            onchange="handleGasUrlChange(this.value)"
+            class="w-full p-2.5 bg-white border border-teal-200 rounded-xl font-medium text-slate-800 focus:ring-2 focus:ring-teal-500 outline-none"
+          />
+          <p class="text-[9px] text-teal-700 leading-snug">
+            Tempel URL Web App dari <b>Code.gs</b> agar fitur Tambah, Edit, dan Hapus langsung tersimpan ke Google Sheets.
+          </p>
+        </div>
+
         <div>
           <label class="font-bold text-slate-600 block mb-1">Kolom Flight / No. Penerbangan</label>
           <select id="map-flight" onchange="handleMapChange('flight', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
@@ -443,6 +459,11 @@
           <label class="font-bold text-slate-600 block mb-1">Kolom DESK / Meja Check-in</label>
           <select id="map-desk" onchange="handleMapChange('desk', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
         </div>
+
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Kolom DoS (Hari Operasional)</label>
+          <select id="map-dos" onchange="handleMapChange('dos', this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-teal-500 outline-none"></select>
+        </div>
       </div>
 
       <button onclick="closeSettingsModal()" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white rounded-xl font-bold uppercase text-xs tracking-wider transition-colors mt-4">
@@ -459,7 +480,8 @@
       storageKey: 'CIC_DB_V43_DEPARTURES_LOCAL',
       deletedKey: 'CIC_DB_V43_DEPARTURES_DELETED',
       updateKey: 'CIC_DB_V43_DEPARTURES_TS',
-      mappingKey: 'CIC_MAP_DEPARTURES_V43'
+      mappingKey: 'CIC_MAP_DEPARTURES_V43',
+      gasUrlKey: 'CIC_GAS_WEBAPP_URL_V43'
     };
 
     // --- STATE APLIKASI ---
@@ -473,29 +495,68 @@
     let selectedRow = null;
     let currentTime = new Date();
     let colMapping = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.mappingKey)) || {};
+    let gasWebAppUrl = localStorage.getItem(DEPARTURES_CONFIG.gasUrlKey) || '';
+    const isHostedInGas = typeof google !== 'undefined' && google.script && google.script.run;
 
-    // --- INISIALISASI ---
-    window.onload = function () {
-      lucide.createIcons();
-      updateClock();
-      setInterval(() => {
-        currentTime = new Date();
-        updateClock();
-        renderFlightList();
-        if (selectedRow) renderDetailModal(selectedRow);
-      }, 1000);
+    // --- INISIALISASI APLIKASI ---
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+      updateClockAndDate();
+      updateOnlineStatus();
 
       window.addEventListener('online', updateOnlineStatus);
       window.addEventListener('offline', updateOnlineStatus);
-      updateOnlineStatus();
+
+      setInterval(() => {
+        currentTime = new Date();
+        updateClockAndDate();
+        if (!loading && appData.length > 0) {
+          renderFlightList();
+          if (selectedRow) {
+            renderDetailModal(selectedRow);
+          }
+        }
+      }, 10000);
+
+      // Update tampilan jam setiap detik
+      setInterval(() => {
+        const now = new Date();
+        const clockEl = document.getElementById('header-clock');
+        if (clockEl) {
+          clockEl.textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        }
+      }, 1000);
+
       fetchData();
-    };
+    });
+
+    function updateClockAndDate() {
+      currentTime = new Date();
+      const clockEl = document.getElementById('header-clock');
+      if (clockEl) {
+        clockEl.textContent = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      }
+      const dosNum = getTodayDosNumber(currentTime);
+      const dosTopEl = document.getElementById('dos-label-top');
+      if (dosTopEl) {
+        dosTopEl.textContent = `DoS ${dosNum} • Today`;
+      }
+      const subtitleEl = document.getElementById('today-dos-subtitle');
+      if (subtitleEl) {
+        subtitleEl.innerHTML = `<i data-lucide="calendar" class="w-2.5 h-2.5 text-teal-600"></i><span>Hari Ini: DoS ${dosNum} (${getDayNameFromDos(dosNum)})</span>`;
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons({ root: subtitleEl });
+        }
+      }
+    }
 
     function updateOnlineStatus() {
-      const isOnline = navigator.onLine;
       const dot = document.getElementById('online-dot');
       const text = document.getElementById('online-text');
-      if (isOnline) {
+      if (!dot || !text) return;
+      if (navigator.onLine) {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         text.innerHTML = '<span>Aktif</span><span class="opacity-40">•</span><span>Active</span>';
       } else {
@@ -504,45 +565,41 @@
       }
     }
 
-    function updateClock() {
-      const clockEl = document.getElementById('header-clock');
-      if (clockEl) {
-        clockEl.textContent = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-      }
-      const dosNum = getTodayDosNumber(currentTime);
-      const dosTop = document.getElementById('dos-label-top');
-      if (dosTop) dosTop.textContent = `DoS ${dosNum} • Today`;
-      const subtitle = document.getElementById('today-dos-subtitle');
-      if (subtitle) {
-        subtitle.innerHTML = `<i data-lucide="calendar" class="w-2.5 h-2.5 text-teal-600"></i><span>Hari Ini: DoS ${dosNum} (${getDayNameFromDos(dosNum)})</span>`;
-        lucide.createIcons({ root: subtitle });
-      }
-    }
-
+    let toastTimeout = null;
     function showToast(msg) {
       const banner = document.getElementById('toast-banner');
       const msgEl = document.getElementById('toast-message');
+      if (!banner || !msgEl) return;
       msgEl.textContent = msg;
       banner.classList.remove('hidden');
       banner.classList.add('flex');
-      setTimeout(() => {
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
         banner.classList.add('hidden');
         banner.classList.remove('flex');
       }, 4500);
     }
 
-    function saveLocalData() {
-      localStorage.setItem(DEPARTURES_CONFIG.storageKey, JSON.stringify(appData));
-      extractHeaders();
+    function extractHeaders() {
+      if (!appData || appData.length === 0) {
+        headers = [];
+        return;
+      }
+      const keySet = new Set();
+      appData.forEach(item => {
+        Object.keys(item).forEach(k => {
+          if (!k.startsWith('_')) keySet.add(k);
+        });
+      });
+      headers = Array.from(keySet);
     }
 
-    function extractHeaders() {
-      if (appData.length > 0) {
-        headers = Object.keys(appData[0]).filter(k => !k.startsWith('_'));
-      } else {
-        headers = [];
+    function saveLocalData() {
+      try {
+        localStorage.setItem(DEPARTURES_CONFIG.storageKey, JSON.stringify(appData));
+      } catch (e) {
+        console.error('Gagal menyimpan ke localStorage:', e);
       }
-      document.getElementById('stat-total').textContent = appData.length;
     }
 
     function parseCSVText(text) {
@@ -556,7 +613,12 @@
         const nextChar = text[i + 1];
 
         if (char === '"') {
-          inQuotes = !inQuotes;
+          if (inQuotes && nextChar === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
         } else if (char === ',' && !inQuotes) {
           row.push(current.trim());
           current = '';
@@ -572,9 +634,22 @@
       }
       if (current || row.length > 0) {
         row.push(current.trim());
-        lines.push(row);
+        if (row.some(val => val !== '')) lines.push(row);
       }
       return lines;
+    }
+
+    function runGasServer(funcName, arg = null) {
+      return new Promise((resolve, reject) => {
+        const runner = google.script.run
+          .withSuccessHandler(res => resolve(res))
+          .withFailureHandler(err => reject(err));
+        if (arg !== null) {
+          runner[funcName](arg);
+        } else {
+          runner[funcName]();
+        }
+      });
     }
 
     // --- FETCH DATA GOOGLE SHEETS ---
@@ -586,7 +661,7 @@
       const localRaw = localStorage.getItem(DEPARTURES_CONFIG.storageKey);
       const localData = localRaw ? JSON.parse(localRaw) : [];
 
-      if (localData.length > 0 && !forceSync) {
+      if (localData.length > 0 && !forceSync && !isHostedInGas) {
         appData = localData;
         extractHeaders();
         loading = false;
@@ -600,73 +675,155 @@
           throw new Error("Tidak ada koneksi internet dan belum ada data lokal tersimpan.");
         }
 
+        // Mode 1: Dihosting langsung di Google Apps Script (google.script.run)
+        if (isHostedInGas) {
+          const result = await runGasServer('getFlightDataFromServer');
+          if (!result || result.status !== 'success') {
+            throw new Error((result && result.message) || 'Gagal membaca data dari server Apps Script.');
+          }
+
+          const headersRaw = result.headers || [];
+          const rowsRaw = result.rows || [];
+
+          const jsonData = rowsRaw.map((r, idx) => {
+            const obj = {
+              _id: `gas-${r._sheetRowNumber || idx}-${Date.now()}`,
+              _sheetRowNumber: r._sheetRowNumber || (idx + 2)
+            };
+            headersRaw.forEach(h => {
+              obj[h] = r[h] !== undefined ? String(r[h]).trim() : '';
+            });
+            return obj;
+          });
+
+          if (Object.keys(colMapping).length === 0 && headersRaw.length > 0) {
+            autoDetectMapping(headersRaw);
+          }
+
+          appData = jsonData;
+          localStorage.removeItem(DEPARTURES_CONFIG.deletedKey);
+          saveLocalData();
+          localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
+          if (forceSync) showToast("Tersinkron langsung dengan Google Sheets!");
+          return;
+        }
+
+        // Mode 2: Web App URL eksternal diatur di Settings
+        if (gasWebAppUrl) {
+          const separator = gasWebAppUrl.includes('?') ? '&' : '?';
+          const resp = await fetch(`${gasWebAppUrl}${separator}action=getData&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`);
+          if (!resp.ok) throw new Error(`Gagal akses Web App Apps Script (HTTP ${resp.status})`);
+          const result = await resp.json();
+
+          if (result.status !== 'success') {
+            throw new Error(result.message || 'Gagal membaca data dari Apps Script.');
+          }
+
+          const headersRaw = result.headers || [];
+          const rowsRaw = result.rows || [];
+
+          const jsonData = rowsRaw.map((r, idx) => {
+            const obj = {
+              _id: `gas-${r._sheetRowNumber || idx}-${Date.now()}`,
+              _sheetRowNumber: r._sheetRowNumber || (idx + 2)
+            };
+            headersRaw.forEach(h => {
+              obj[h] = r[h] !== undefined ? String(r[h]).trim() : '';
+            });
+            return obj;
+          });
+
+          if (Object.keys(colMapping).length === 0 && headersRaw.length > 0) {
+            autoDetectMapping(headersRaw);
+          }
+
+          appData = jsonData;
+          localStorage.removeItem(DEPARTURES_CONFIG.deletedKey);
+          saveLocalData();
+          localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
+          if (forceSync) showToast("Tersinkron langsung dengan Google Apps Script!");
+          return;
+        }
+
+        // Mode 3: Fallback CSV publik
         const csvUrl = `https://docs.google.com/spreadsheets/d/${DEPARTURES_CONFIG.sheetId}/export?format=csv&gid=${DEPARTURES_CONFIG.gid}&t=${Date.now()}`;
         const resp = await fetch(csvUrl);
-        if (!resp.ok) throw new Error(`Gagal akses server Google Sheets (HTTP ${resp.status})`);
+        if (!resp.ok) throw new Error(`Gagal akses server Google (HTTP ${resp.status})`);
 
         const text = await resp.text();
         if (text.includes('<!DOCTYPE html>') || text.includes('<title>Google Sheets - Sign in</title>')) {
-          throw new Error('Akses ditolak! Pastikan Google Sheet disetel "Anyone with the link can view".');
+          throw new Error('Akses ditolak! Atur spreadsheet menjadi "Siapa saja yang memiliki link dapat melihat".');
         }
 
         const parsedLines = parseCSVText(text);
-        if (parsedLines.length <= 1) throw new Error("Data spreadsheet kosong atau hanya berisi header.");
+        if (parsedLines.length <= 1) throw new Error("Data spreadsheet kosong.");
 
         const headersRaw = parsedLines[0].map((h, index) => {
-          const cleanH = h.replace(/["\r]/g, '').trim();
+          let cleanH = h.replace(/["\r]/g, '').trim();
           return cleanH === '' ? `Kolom_${index + 1}` : cleanH;
         });
 
-        const deletedIndices = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.deletedKey) || '[]');
-        const editedMap = new Map();
-        localData.filter(item => item._isEdited && item._sheetRowIndex !== undefined).forEach(item => {
-          editedMap.set(item._sheetRowIndex, item);
-        });
-        const localAddedFlights = localData.filter(item => item._isLocal);
+        const deletedRows = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.deletedKey)) || [];
+        const editedMap = {};
+        const localOnlyRows = [];
 
-        const sheetData = [];
+        localData.forEach(item => {
+          if (item._isLocal) {
+            localOnlyRows.push(item);
+          } else if (item._isEdited && item._sheetRowNumber) {
+            editedMap[item._sheetRowNumber] = item;
+          }
+        });
+
+        const jsonData = [];
         parsedLines.slice(1).forEach((values, idx) => {
-          if (deletedIndices.includes(idx)) return;
-          if (editedMap.has(idx)) {
-            sheetData.push(editedMap.get(idx));
+          const sheetRowNumber = idx + 2;
+          if (deletedRows.includes(sheetRowNumber)) return;
+
+          if (editedMap[sheetRowNumber]) {
+            jsonData.push(editedMap[sheetRowNumber]);
             return;
           }
+
           const obj = {
-            _id: `sheet-row-${idx}`,
-            _sheetRowIndex: idx
+            _id: `csv-${sheetRowNumber}-${Date.now()}`,
+            _sheetRowNumber: sheetRowNumber
           };
           headersRaw.forEach((h, i) => {
             obj[h] = values[i] ? values[i].replace(/["\r]/g, '').trim() : '';
           });
-          sheetData.push(obj);
+          jsonData.push(obj);
         });
 
         if (Object.keys(colMapping).length === 0) {
           autoDetectMapping(headersRaw);
         }
 
-        appData = [...sheetData, ...localAddedFlights];
+        appData = [...jsonData, ...localOnlyRows];
         saveLocalData();
         localStorage.setItem(DEPARTURES_CONFIG.updateKey, new Date().toLocaleTimeString('id-ID'));
-        if (forceSync) showToast("Database berhasil disinkronkan!");
+        if (forceSync) showToast("Database Berhasil Disinkronkan!");
       } catch (err) {
         if (localData.length > 0) {
           appData = localData;
           extractHeaders();
-          showToast("Gagal terhubung ke server. Menggunakan data lokal.");
+          showToast("Menggunakan data lokal: " + err.message);
         } else {
-          showToast(err.message || "Gagal memuat data.");
+          showToast(err.message || "Gagal mengunduh data.");
+          appData = [];
+          extractHeaders();
         }
       } finally {
         loading = false;
         if (refreshIcon) refreshIcon.classList.remove('animate-spin', 'text-teal-600');
+        extractHeaders();
         renderFlightList();
       }
     }
 
     function autoDetectMapping(headersList) {
       const detected = {
-        flight: headersList.find(h => /FLT|FLIGHT|REG|PESAWAT|NO/i.test(h)) || headersList[2] || headersList[1] || '',
+        flight: headersList.find(h => /FLT|FLIGHT|REG|PESAWAT|NO/i.test(h)) || headersList[1] || '',
         buka: headersList.find(h => /BUKA|OPEN/i.test(h)) || '',
         tutup: headersList.find(h => /TUTUP|CLOSE/i.test(h)) || '',
         desk: headersList.find(h => /DESK|COUNTER|MEJA|GATE/i.test(h)) || '',
@@ -679,18 +836,18 @@
 
     function getActiveKeys() {
       return {
-        codeKey: headers[0] || 'CODE',
-        airlineKey: headers[1] || 'AIRLINE',
-        flightKey: colMapping.flight || headers.find(h => /FLT|FLIGHT/i.test(h)) || headers[2] || 'FLIGHT',
-        bukaKey: colMapping.buka || headers.find(h => /BUKA|OPEN/i.test(h)) || 'BUKA',
-        tutupKey: colMapping.tutup || headers.find(h => /TUTUP|CLOSE/i.test(h)) || 'TUTUP',
+        bukaKey: colMapping.buka || headers.find(h => /BUKA|OPEN/i.test(h)) || '',
+        tutupKey: colMapping.tutup || headers.find(h => /TUTUP|CLOSE/i.test(h)) || '',
+        flightKey: colMapping.flight || headers[1] || 'FLIGHT',
         deskKey: colMapping.desk || headers.find(h => /DESK|COUNTER|MEJA/i.test(h)) || 'DESK',
         stdKey: colMapping.std || headers.find(h => /^STD$/i.test(h)) || 'STD',
-        dosKey: colMapping.dos || headers.find(h => /DOS|DAY|HARI/i.test(h)) || 'DOS'
+        dosKey: colMapping.dos || headers.find(h => /DOS|DAY|HARI/i.test(h)) || 'DoS',
+        codeKey: headers[0] || 'ID',
+        airlineKey: headers[1] || 'AIRLINE'
       };
     }
 
-    // --- LOGIKA DOS & WAKTU ---
+    // --- HELPER HARI & DOS ---
     function getTodayDosNumber(date) {
       const day = date.getDay();
       return day === 0 ? 7 : day;
@@ -725,27 +882,28 @@
       return str.includes(String(targetDosNum));
     }
 
+    // --- LOGIKA STATUS & COUNTDOWN DESK ---
+    function getMinutesFromMidnight(timeStr) {
+      if (!timeStr || typeof timeStr !== 'string') return null;
+      const parts = timeStr.trim().split(':');
+      if (parts.length >= 2) {
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        if (!isNaN(h) && !isNaN(m)) return h * 60 + m;
+      }
+      const clean = timeStr.replace(/[^0-9]/g, '');
+      if (clean.length === 3) {
+        return parseInt(clean.substring(0, 1), 10) * 60 + parseInt(clean.substring(1, 3), 10);
+      } else if (clean.length === 4) {
+        return parseInt(clean.substring(0, 2), 10) * 60 + parseInt(clean.substring(2, 4), 10);
+      }
+      return null;
+    }
+
     function getDeskTimeInfo(buka, tutup, stdVal, flightVal) {
-      if (!flightVal || String(flightVal).trim() === '' || flightVal === '---') {
+      if (!flightVal || String(flightVal).trim() === "" || flightVal === "---") {
         return { status: 'IDLE', remainingMins: null };
       }
-
-      const getMinutesFromMidnight = (timeStr) => {
-        if (!timeStr || typeof timeStr !== 'string') return null;
-        const parts = timeStr.trim().split(':');
-        if (parts.length >= 2) {
-          const h = parseInt(parts[0], 10);
-          const m = parseInt(parts[1], 10);
-          if (!isNaN(h) && !isNaN(m)) return h * 60 + m;
-        }
-        const clean = timeStr.replace(/[^0-9]/g, '');
-        if (clean.length === 3) {
-          return parseInt(clean.substring(0, 1), 10) * 60 + parseInt(clean.substring(1, 3), 10);
-        } else if (clean.length === 4) {
-          return parseInt(clean.substring(0, 2), 10) * 60 + parseInt(clean.substring(2, 4), 10);
-        }
-        return null;
-      };
 
       const bMin = getMinutesFromMidnight(buka);
       const tMin = getMinutesFromMidnight(tutup);
@@ -755,10 +913,10 @@
         return { status: 'ACTIVE', remainingMins: null };
       }
 
-      let now = currentTime.getHours() * 60 + currentTime.getMinutes();
-      let adjustedT = tMin < bMin ? tMin + 1440 : tMin;
-      let adjustedS = sMin !== null ? (sMin < bMin ? sMin + 1440 : sMin) : adjustedT;
-      let adjustedNow = (now < bMin && (tMin < bMin || (sMin !== null && sMin < bMin))) ? now + 1440 : now;
+      const now = currentTime.getHours() * 60 + currentTime.getMinutes();
+      const adjustedT = tMin < bMin ? tMin + 1440 : tMin;
+      const adjustedS = sMin !== null ? (sMin < bMin ? sMin + 1440 : sMin) : adjustedT;
+      const adjustedNow = (now < bMin && (tMin < bMin || (sMin !== null && sMin < bMin))) ? now + 1440 : now;
 
       if (adjustedNow < bMin) {
         return { status: 'WAITING', remainingMins: null };
@@ -783,7 +941,7 @@
       const top = document.getElementById('dos-label-top');
       const bottom = document.getElementById('dos-label-bottom');
       if (filterTodayDos) {
-        btn.className = 'p-3 rounded-2xl shadow-md border transition-all active:scale-95 flex flex-col justify-center items-center bg-teal-700 text-white border-teal-700 shadow-teal-700/20';
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-teal-700 text-white border-teal-700 shadow-md shadow-teal-700/20';
         top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-teal-100';
         bottom.textContent = 'Hari Ini';
       } else {
@@ -800,7 +958,7 @@
       const top = document.getElementById('empty-label-top');
       const bottom = document.getElementById('empty-label-bottom');
       if (showEmptyOnly) {
-        btn.className = 'p-3 rounded-2xl shadow-lg border transition-all active:scale-95 flex flex-col justify-center items-center bg-rose-600 text-white border-rose-600';
+        btn.className = 'p-3 rounded-2xl shadow-sm border transition-all active:scale-95 flex flex-col justify-center items-center bg-rose-600 text-white border-rose-600 shadow-lg';
         top.className = 'text-[8px] font-black uppercase mb-1 tracking-widest leading-none text-rose-100';
         bottom.textContent = 'Filtered';
       } else {
@@ -829,20 +987,33 @@
       renderFlightList();
     }
 
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
     function renderFlightList() {
+      const statTotalEl = document.getElementById('stat-total');
+      if (statTotalEl) statTotalEl.textContent = appData.length;
+
       const container = document.getElementById('flight-list-container');
       if (!container) return;
 
-      const { codeKey, airlineKey, flightKey, bukaKey, tutupKey, deskKey, stdKey, dosKey } = getActiveKeys();
-      const currentDosNum = getTodayDosNumber(currentTime);
-
+      const { bukaKey, tutupKey, flightKey, deskKey, stdKey, dosKey, codeKey, airlineKey } = getActiveKeys();
       const toggleClosedBtn = document.getElementById('btn-toggle-closed');
-      if (!searchQuery.trim() && !showEmptyOnly && appData.length > 0) {
-        toggleClosedBtn.classList.remove('hidden');
-        toggleClosedBtn.classList.add('flex');
-      } else {
-        toggleClosedBtn.classList.add('hidden');
-        toggleClosedBtn.classList.remove('flex');
+      if (toggleClosedBtn) {
+        if (!searchQuery && !showEmptyOnly && bukaKey && tutupKey) {
+          toggleClosedBtn.classList.remove('hidden');
+          toggleClosedBtn.classList.add('flex');
+        } else {
+          toggleClosedBtn.classList.add('hidden');
+          toggleClosedBtn.classList.remove('flex');
+        }
       }
 
       if (loading && appData.length === 0) {
@@ -856,38 +1027,42 @@
       }
 
       const q = searchQuery.toLowerCase().trim();
+      const currentDosNum = getTodayDosNumber(currentTime);
       let res = appData;
 
       if (q) {
-        res = res.filter(item => Object.entries(item).some(([k, val]) => !k.startsWith('_') && String(val).toLowerCase().includes(q)));
+        res = res.filter(item =>
+          Object.entries(item).some(([k, val]) => !k.startsWith('_') && String(val).toLowerCase().includes(q))
+        );
       } else {
-        if (filterTodayDos) {
+        if (filterTodayDos && dosKey) {
           res = res.filter(item => checkOperatesToday(item[dosKey], currentDosNum));
         }
+
         if (showEmptyOnly) {
           res = res.filter(item => {
             const f = item[flightKey];
-            return !f || String(f).trim() === '' || f === '---';
+            return !f || String(f).trim() === "" || f === "---";
           });
-        } else if (!showClosed) {
+        } else if (!showClosed && bukaKey && tutupKey) {
           res = res.filter(item => {
-            const s = getDeskTimeInfo(item[bukaKey], item[tutupKey], item[stdKey], item[flightKey]).status;
+            const s = getDeskTimeInfo(item[bukaKey], item[tutupKey], item[stdKey] || item['STD'], item[flightKey]).status;
             return s === 'OPEN' || s === 'BOARDING' || s === 'WAITING' || s === 'IDLE' || s === 'ACTIVE';
           });
         }
       }
 
       const weight = { 'OPEN': 0, 'BOARDING': 1, 'WAITING': 2, 'ACTIVE': 3, 'IDLE': 4, 'CLOSED': 5 };
-      res = [...res].sort((a, b) => {
-        const sA = getDeskTimeInfo(a[bukaKey], a[tutupKey], a[stdKey], a[flightKey]).status;
-        const sB = getDeskTimeInfo(b[bukaKey], b[tutupKey], b[stdKey], b[flightKey]).status;
+      const sorted = [...res].sort((a, b) => {
+        const sA = getDeskTimeInfo(a[bukaKey], a[tutupKey], a[stdKey] || a['STD'], a[flightKey]).status;
+        const sB = getDeskTimeInfo(b[bukaKey], b[tutupKey], b[stdKey] || b['STD'], b[flightKey]).status;
         if (weight[sA] !== weight[sB]) return (weight[sA] ?? 9) - (weight[sB] ?? 9);
         return String(a[bukaKey] || '99').localeCompare(String(b[bukaKey] || '99'));
       });
 
-      if (res.length === 0) {
+      if (sorted.length === 0) {
         container.innerHTML = `
-          <div class="py-20 flex flex-col items-center justify-center opacity-25">
+          <div class="py-20 flex flex-col items-center justify-center opacity-20">
             <i data-lucide="database" class="w-12 h-12 mb-4"></i>
             <p class="text-xs font-black uppercase tracking-[0.3em]">Data Kosong • No Data</p>
           </div>`;
@@ -895,15 +1070,15 @@
         return;
       }
 
-      container.innerHTML = res.map(row => {
-        const valCode = row[codeKey] || 'ID';
-        const valAirline = row[airlineKey] || '';
-        const valFlight = row[flightKey] || '';
-        const valDesk = row[deskKey] || '';
-        const valDos = row[dosKey] || '';
-        const valStd = row[stdKey] || '';
+      container.innerHTML = sorted.map(row => {
+        const valDesk = row[deskKey] || row['DESK'] || row['COUNTER'] || '';
+        const valDos = row[dosKey] || row['DoS'] || row['DOS'] || row['DAY'] || '';
+        const valStd = row[stdKey] || row['STD'] || '';
         const valBuka = row[bukaKey] || '';
         const valTutup = row[tutupKey] || '';
+        const valFlight = row[flightKey] || '';
+        const valCode = row[codeKey] || 'ID';
+        const valAirline = row[airlineKey] || '';
 
         const timeInfo = getDeskTimeInfo(valBuka, valTutup, valStd, valFlight);
         const statusLabel = timeInfo.status;
@@ -915,55 +1090,63 @@
         const isIdle = statusLabel === 'IDLE';
         const isActiveOnly = statusLabel === 'ACTIVE';
 
-        let statusStyle = 'bg-slate-100 border-slate-200 text-slate-400';
-        let indicatorColor = 'bg-slate-200';
+        let statusStyle = "bg-slate-100 border-slate-200 text-slate-400";
+        let indicatorColor = "bg-slate-200";
 
         if (isOpen) {
-          statusStyle = 'bg-emerald-50 border-emerald-100 text-emerald-700 shadow-[0_0_15px_rgba(16,185,129,0.1)]';
-          indicatorColor = 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)] animate-pulse';
+          statusStyle = "bg-emerald-50 border-emerald-100 text-emerald-700 shadow-[0_0_15px_rgba(16,185,129,0.1)]";
+          indicatorColor = "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)] animate-pulse";
         } else if (isBoarding) {
-          statusStyle = 'bg-blue-50 border-blue-100 text-blue-700 shadow-[0_0_15px_rgba(59,130,246,0.1)]';
-          indicatorColor = 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.4)] animate-pulse';
+          statusStyle = "bg-blue-50 border-blue-100 text-blue-700 shadow-[0_0_15px_rgba(59,130,246,0.1)]";
+          indicatorColor = "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.4)] animate-pulse";
         } else if (isWaiting) {
-          statusStyle = 'bg-amber-50 border-amber-100 text-amber-700';
-          indicatorColor = 'bg-amber-500';
+          statusStyle = "bg-amber-50 border-amber-100 text-amber-700";
+          indicatorColor = "bg-amber-500";
         } else if (isIdle) {
-          statusStyle = 'bg-slate-100 border-slate-200 text-slate-500 italic';
-          indicatorColor = 'bg-slate-300';
+          statusStyle = "bg-slate-100 border-slate-200 text-slate-500 italic";
+          indicatorColor = "bg-slate-300";
         } else if (isActiveOnly) {
-          statusStyle = 'bg-teal-50 border-teal-100 text-teal-700';
-          indicatorColor = 'bg-teal-500';
+          statusStyle = "bg-teal-50 border-teal-100 text-teal-700";
+          indicatorColor = "bg-teal-500";
         }
 
         const operatesToday = checkOperatesToday(valDos, currentDosNum);
-        const badgeRemaining = isOpen && remainingMins !== null
-          ? `<span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none ${remainingMins <= 15 ? 'bg-rose-600 text-white animate-pulse' : remainingMins <= 30 ? 'bg-amber-500 text-white' : 'bg-emerald-700 text-white'}"><i data-lucide="clock" class="w-2.5 h-2.5"></i><span>Tutup ${remainingMins}m</span></span>`
-          : isBoarding && remainingMins !== null
-          ? `<span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none bg-blue-600 text-white animate-pulse"><i data-lucide="plane" class="w-2.5 h-2.5"></i><span>STD ${remainingMins}m</span></span>`
-          : '';
+        let countdownBadge = '';
+        if (isOpen && remainingMins !== null) {
+          const badgeCls = remainingMins <= 15
+            ? 'bg-rose-600 text-white animate-pulse shadow-sm'
+            : remainingMins <= 30
+            ? 'bg-amber-500 text-white'
+            : 'bg-emerald-700 text-white';
+          countdownBadge = `<span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none ${badgeCls}"><i data-lucide="clock" class="w-2.5 h-2.5"></i><span>Tutup ${remainingMins}m lagi</span></span>`;
+        } else if (isBoarding && remainingMins !== null) {
+          countdownBadge = `<span class="ml-1 not-italic font-extrabold text-[8px] px-2 py-0.5 rounded-md flex items-center gap-1 leading-none bg-blue-600 text-white animate-pulse shadow-sm"><i data-lucide="plane" class="w-2.5 h-2.5"></i><span>STD ${remainingMins}m lagi</span></span>`;
+        }
 
         return `
-          <div onclick="openDetailModal('${row._id}')" class="bg-white p-5 rounded-[2.2rem] border flex flex-col justify-between active:scale-[0.98] transition-all group cursor-pointer shadow-sm hover:shadow-lg relative overflow-hidden ${isOpen ? 'border-teal-500/20' : 'border-slate-100'}">
+          <div onclick="openDetailModal('${escapeHtml(row._id)}')" class="bg-white p-5 rounded-[2.2rem] border flex flex-col justify-between active:scale-[0.98] transition-all group cursor-pointer shadow-sm hover:shadow-lg relative overflow-hidden ${isOpen ? 'border-teal-500/20' : 'border-slate-100'}">
             <div class="absolute left-0 top-0 bottom-0 w-1.5 ${indicatorColor}"></div>
             <div class="w-full flex items-center justify-between">
               <div class="flex-1 min-w-0 ml-1.5 text-left">
                 <div class="flex items-center gap-2 mb-2">
-                  <span class="text-[9px] font-black text-teal-700 uppercase bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-100/50 leading-none tracking-widest">${valCode}</span>
+                  <span class="text-[9px] font-black text-teal-700 uppercase bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-100/50 leading-none tracking-widest">
+                    ${escapeHtml(valCode)}
+                  </span>
                   <span class="text-[11px] font-bold text-slate-400 uppercase tracking-tighter flex items-center gap-1.5">
                     <i data-lucide="plane" class="w-3 h-3 opacity-30 text-teal-700"></i>
-                    ${isIdle ? '<span class="opacity-40 italic">Kosong • No Flight</span>' : valFlight}
+                    ${isIdle ? '<span class="opacity-40 italic">Kosong • No Flight</span>' : escapeHtml(valFlight || '---')}
                   </span>
-                  ${valDos ? `<span class="text-[8px] font-black px-2 py-0.5 rounded-md leading-none tracking-widest ml-auto ${operatesToday ? 'bg-teal-800 text-white' : 'bg-slate-200 text-slate-500'}">DoS: ${valDos}</span>` : ''}
+                  ${valDos ? `<span class="text-[8px] font-black px-2 py-0.5 rounded-md leading-none tracking-widest ml-auto ${operatesToday ? 'bg-teal-800 text-white' : 'bg-slate-200 text-slate-500'}">DoS: ${escapeHtml(valDos)}</span>` : ''}
                 </div>
 
                 <h3 class="text-[14px] font-black uppercase tracking-tight leading-none mb-3 ${isIdle ? 'text-slate-400' : 'text-slate-800'}">
-                  ${valAirline || '<span class="opacity-30 italic">Nama Maskapai Kosong</span>'}
+                  ${valAirline ? escapeHtml(valAirline) : '<span class="opacity-30 italic">Nama Maskapai Kosong</span>'}
                 </h3>
 
                 ${valDesk ? `
                   <div class="flex flex-wrap gap-2 mb-3.5">
                     <span class="text-[9px] font-black text-teal-800 bg-teal-50 border border-teal-100 px-2.5 py-1 rounded-lg leading-none tracking-tight flex items-center gap-1">
-                      <i data-lucide="tag" class="w-2.5 h-2.5"></i> DESK: ${valDesk}
+                      <i data-lucide="tag" class="w-2.5 h-2.5"></i> DESK: ${escapeHtml(valDesk)}
                     </span>
                   </div>` : ''}
 
@@ -971,15 +1154,18 @@
                   ${(valBuka || valTutup || valStd) ? `
                     <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100 shadow-inner">
                       <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
-                      <span class="text-[11px] font-black text-slate-600 tabular-nums leading-none pt-0.5">${valBuka || '--:--'} - ${valTutup || '--:--'}</span>
-                      ${valStd ? `<span class="text-slate-300 font-bold">•</span><span class="text-[11px] font-black text-teal-700 tabular-nums leading-none pt-0.5">STD ${valStd}</span>` : ''}
+                      <span class="text-[11px] font-black text-slate-600 tabular-nums leading-none pt-0.5">
+                        ${escapeHtml(valBuka || '--:--')} - ${escapeHtml(valTutup || '--:--')}
+                      </span>
+                      ${valStd ? `<span class="text-slate-300 font-bold">•</span><span class="text-[11px] font-black text-teal-700 tabular-nums leading-none pt-0.5">STD ${escapeHtml(valStd)}</span>` : ''}
                     </div>` : ''}
                   <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-black text-[9px] tracking-widest uppercase italic transition-all ${statusStyle}">
                     <span>${statusLabel}</span>
-                    ${badgeRemaining}
+                    ${countdownBadge}
                   </div>
                 </div>
               </div>
+
               <div class="p-3 rounded-full transition-all shadow-inner ml-2 ${isOpen ? 'bg-teal-50 text-teal-600' : 'bg-slate-50 text-slate-200 group-hover:text-teal-600 group-hover:bg-teal-50'}">
                 <i data-lucide="chevron-right" class="w-5 h-5"></i>
               </div>
@@ -992,7 +1178,7 @@
 
     // --- DETAIL MODAL ---
     function openDetailModal(rowId) {
-      const row = appData.find(item => item._id === rowId);
+      const row = appData.find(r => r._id === rowId);
       if (!row) return;
       selectedRow = row;
       renderDetailModal(row);
@@ -1002,20 +1188,20 @@
     }
 
     function renderDetailModal(row) {
-      const { airlineKey, flightKey, bukaKey, tutupKey, deskKey, stdKey, dosKey } = getActiveKeys();
-      const valFlight = row[flightKey] || 'N/A';
+      const { bukaKey, tutupKey, flightKey, deskKey, stdKey, dosKey, airlineKey } = getActiveKeys();
+      const valFlight = row[flightKey] || row['FLIGHT'] || 'N/A';
       const valAirline = row[airlineKey] || 'Unknown Airline';
-      const valBuka = row[bukaKey] || '--:--';
-      const valTutup = row[tutupKey] || '--:--';
-      const valStd = row[stdKey] || '--:--';
-      const valDesk = row[deskKey] || '-';
-      const valDos = row[dosKey] || '';
+      const valBuka = row[bukaKey] || '';
+      const valTutup = row[tutupKey] || '';
+      const valStd = row[stdKey] || row['STD'] || '';
+      const valDesk = row[deskKey] || row['DESK'] || row['COUNTER'] || '-';
+      const valDos = row[dosKey] || row['DoS'] || row['DOS'] || '';
 
       document.getElementById('detail-flight-no').textContent = valFlight;
       document.getElementById('detail-airline').textContent = valAirline;
-      document.getElementById('detail-desk-time').textContent = `${valBuka} - ${valTutup}`;
-      document.getElementById('detail-std-time').textContent = valStd;
-      document.getElementById('detail-desk-counter').textContent = valDesk;
+      document.getElementById('detail-desk-time').textContent = `${valBuka || '--:--'} - ${valTutup || '--:--'}`;
+      document.getElementById('detail-std-time').textContent = valStd || '--:--';
+      document.getElementById('detail-desk-counter').textContent = valDesk || '-';
 
       const dosBadge = document.getElementById('detail-dos-badge');
       if (valDos) {
@@ -1025,20 +1211,25 @@
         dosBadge.classList.add('hidden');
       }
 
-      const info = getDeskTimeInfo(row[bukaKey], row[tutupKey], row[stdKey], row[flightKey]);
-      const badgesContainer = document.getElementById('detail-status-badges');
-      let badgeHtml = `<span class="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-xl border ${
-        info.status === 'OPEN' ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/50' :
-        info.status === 'BOARDING' ? 'bg-blue-500/20 text-blue-100 border-blue-400/50' :
-        'bg-teal-900/60 text-white border-teal-500/30'
-      }">${info.status}</span>`;
+      const info = getDeskTimeInfo(valBuka, valTutup, valStd, valFlight);
+      const statusBadgeCls = info.status === 'OPEN'
+        ? 'bg-emerald-500/20 text-emerald-100 border-emerald-500/50'
+        : info.status === 'BOARDING'
+        ? 'bg-blue-500/20 text-blue-100 border-blue-500/50'
+        : 'bg-teal-900/60 text-white border-teal-500/30';
 
+      let extraBadge = '';
       if (info.status === 'OPEN' && info.remainingMins !== null) {
-        badgeHtml += `<span class="text-[10px] font-black bg-rose-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm"><i data-lucide="clock" class="w-3 h-3"></i> Tutup ${info.remainingMins}m</span>`;
+        extraBadge = `<span class="text-[10px] font-black bg-rose-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm"><i data-lucide="clock" class="w-3 h-3"></i> Tutup ${info.remainingMins}m</span>`;
       } else if (info.status === 'BOARDING' && info.remainingMins !== null) {
-        badgeHtml += `<span class="text-[10px] font-black bg-blue-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm"><i data-lucide="plane" class="w-3 h-3"></i> STD ${info.remainingMins}m</span>`;
+        extraBadge = `<span class="text-[10px] font-black bg-blue-500 text-white px-2.5 py-1 rounded-xl animate-pulse flex items-center gap-1 shadow-sm"><i data-lucide="plane" class="w-3 h-3"></i> STD ${info.remainingMins}m</span>`;
       }
-      badgesContainer.innerHTML = badgeHtml;
+
+      const badgesContainer = document.getElementById('detail-status-badges');
+      badgesContainer.innerHTML = `
+        <span class="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-xl border ${statusBadgeCls}">${info.status}</span>
+        ${extraBadge}
+      `;
       lucide.createIcons({ root: badgesContainer });
     }
 
@@ -1049,33 +1240,65 @@
       modal.classList.remove('flex');
     }
 
-    // --- FORM TAMBAH & EDIT DATA ---
-    function openFormModal(editRow = null) {
+    // --- FORM TAMBAH & EDIT + KALKULATOR DESK ---
+    function formatMinutesToHHMM(totalMins) {
+      let m = ((totalMins % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function autoCalculateDeskTimes() {
+      const stdVal = document.getElementById('form-std').value;
+      const aircraftType = document.getElementById('form-aircraft-type').value;
+      if (!stdVal) return;
+
+      const stdMins = getMinutesFromMidnight(stdVal);
+      if (stdMins === null) return;
+
+      // Narrow body: 2.5 jam (150 menit) sebelum STD; Wide body: 3 jam (180 menit) sebelum STD
+      const openOffset = aircraftType === 'wide' ? 180 : 150;
+      // Tutup desk standar: 40 menit sebelum STD
+      const closeOffset = 40;
+
+      document.getElementById('form-buka').value = formatMinutesToHHMM(stdMins - openOffset);
+      document.getElementById('form-tutup').value = formatMinutesToHHMM(stdMins - closeOffset);
+    }
+
+    function openFormModal(rowToEdit = null) {
       const modal = document.getElementById('form-modal');
       const titleEl = document.getElementById('form-modal-title').querySelector('span');
-      document.getElementById('flight-form').reset();
+      const form = document.getElementById('flight-form');
+      form.reset();
 
-      if (editRow) {
-        const { codeKey, airlineKey, flightKey, bukaKey, tutupKey, deskKey, stdKey, dosKey } = getActiveKeys();
+      if (rowToEdit) {
+        const { bukaKey, tutupKey, flightKey, deskKey, stdKey, dosKey, codeKey, airlineKey } = getActiveKeys();
         titleEl.textContent = 'Edit Data Penerbangan';
-        document.getElementById('form-row-id').value = editRow._id;
-        document.getElementById('form-flight').value = editRow[flightKey] || '';
-        document.getElementById('form-code').value = editRow[codeKey] || '';
-        document.getElementById('form-airline').value = editRow[airlineKey] || '';
-        document.getElementById('form-desk').value = editRow[deskKey] || '';
-        document.getElementById('form-dos').value = editRow[dosKey] || '1234567';
-        document.getElementById('form-std').value = editRow[stdKey] || '';
-        document.getElementById('form-aircraft-type').value = editRow._aircraftType || 'narrow';
-        document.getElementById('form-buka').value = editRow[bukaKey] || '';
-        document.getElementById('form-tutup').value = editRow[tutupKey] || '';
+        document.getElementById('form-row-id').value = rowToEdit._id;
+        document.getElementById('form-flight').value = rowToEdit[flightKey] || '';
+        document.getElementById('form-code').value = rowToEdit[codeKey] || '';
+        document.getElementById('form-airline').value = rowToEdit[airlineKey] || '';
+        document.getElementById('form-desk').value = rowToEdit[deskKey] || '';
+        document.getElementById('form-dos').value = rowToEdit[dosKey] || '1234567';
+        document.getElementById('form-std').value = rowToEdit[stdKey] || '';
+        document.getElementById('form-buka').value = rowToEdit[bukaKey] || '';
+        document.getElementById('form-tutup').value = rowToEdit[tutupKey] || '';
       } else {
         titleEl.textContent = 'Tambah Data Penerbangan';
         document.getElementById('form-row-id').value = '';
+        document.getElementById('form-dos').value = '1234567';
       }
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       lucide.createIcons({ root: modal });
+    }
+
+    function editCurrentFlight() {
+      if (!selectedRow) return;
+      const target = selectedRow;
+      closeDetailModal();
+      openFormModal(target);
     }
 
     function closeFormModal() {
@@ -1084,102 +1307,129 @@
       modal.classList.remove('flex');
     }
 
-    function editCurrentFlight() {
-      if (!selectedRow) return;
-      openFormModal(selectedRow);
+    async function syncToGoogleSheet(payload) {
+      if (!navigator.onLine) return null;
+      const bodyWithGid = { ...payload, gid: Number(DEPARTURES_CONFIG.gid) };
+
+      // Jika aplikasi dijalankan di dalam Web App Google Apps Script
+      if (isHostedInGas) {
+        try {
+          return await runGasServer('mutateFlightDataOnServer', bodyWithGid);
+        } catch (err) {
+          console.error('GAS Native Sync Error:', err);
+          return { status: 'error', message: err.message || String(err) };
+        }
+      }
+
+      // Jika dijalankan di luar Apps Script menggunakan Web App URL
+      if (!gasWebAppUrl) return null;
+      try {
+        const resp = await fetch(gasWebAppUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyWithGid)
+        });
+        const text = await resp.text();
+        return JSON.parse(text);
+      } catch (err) {
+        console.error('GAS Sync Error:', err);
+        return { status: 'error', message: err.message };
+      }
     }
 
-    // --- KALKULATOR OTOMATIS DESK (NARROW 2.5 JAM, WIDE 3 JAM SEBELUM STD) ---
-    function autoCalculateDeskTimes() {
-      const stdVal = document.getElementById('form-std').value;
-      const typeVal = document.getElementById('form-aircraft-type').value;
-      if (!stdVal) return;
-
-      const [h, m] = stdVal.split(':').map(Number);
-      if (isNaN(h) || isNaN(m)) return;
-
-      const stdTotalMins = h * 60 + m;
-      const openOffsetMins = typeVal === 'wide' ? 180 : 150; // 3 jam = 180 mnt, 2.5 jam = 150 mnt
-      const closeOffsetMins = 40; // Tutup desk 40 menit sebelum STD
-
-      const formatMins = (totalMins) => {
-        let wrapped = ((totalMins % 1440) + 1440) % 1440;
-        const hh = String(Math.floor(wrapped / 60)).padStart(2, '0');
-        const mm = String(wrapped % 60).padStart(2, '0');
-        return `${hh}:${mm}`;
-      };
-
-      document.getElementById('form-buka').value = formatMins(stdTotalMins - openOffsetMins);
-      document.getElementById('form-tutup').value = formatMins(stdTotalMins - closeOffsetMins);
-    }
-
-    function handleFormSubmit(e) {
+    async function handleFormSubmit(e) {
       e.preventDefault();
-      const rowId = document.getElementById('form-row-id').value;
+      const editId = document.getElementById('form-row-id').value;
       const flightVal = document.getElementById('form-flight').value.trim().toUpperCase();
-      const codeVal = document.getElementById('form-code').value.trim().toUpperCase();
+      const codeVal = document.getElementById('form-code').value.trim().toUpperCase() || flightVal.split(' ')[0] || 'FLT';
       const airlineVal = document.getElementById('form-airline').value.trim().toUpperCase();
       const deskVal = document.getElementById('form-desk').value.trim().toUpperCase();
       const dosVal = document.getElementById('form-dos').value.trim();
-      const stdVal = document.getElementById('form-std').value;
-      const aircraftType = document.getElementById('form-aircraft-type').value;
-      const bukaVal = document.getElementById('form-buka').value;
-      const tutupVal = document.getElementById('form-tutup').value;
+      const stdVal = document.getElementById('form-std').value.trim();
+      const bukaVal = document.getElementById('form-buka').value.trim();
+      const tutupVal = document.getElementById('form-tutup').value.trim();
 
-      const { codeKey, airlineKey, flightKey, bukaKey, tutupKey, deskKey, stdKey, dosKey } = getActiveKeys();
+      const { bukaKey, tutupKey, flightKey, deskKey, stdKey, dosKey, codeKey, airlineKey } = getActiveKeys();
 
-      if (rowId) {
-        // Mode Edit: Perbarui baris yang sudah ada di tempat tanpa menduplikasi
-        const idx = appData.findIndex(item => item._id === rowId);
+      const recordFields = {
+        [codeKey]: codeVal,
+        [airlineKey]: airlineVal,
+        [flightKey]: flightVal,
+        [deskKey]: deskVal,
+        [dosKey]: dosVal,
+        [stdKey]: stdVal,
+        [bukaKey]: bukaVal,
+        [tutupKey]: tutupVal
+      };
+
+      if (editId) {
+        const idx = appData.findIndex(r => r._id === editId);
         if (idx !== -1) {
-          appData[idx] = {
-            ...appData[idx],
-            [codeKey]: codeVal,
-            [airlineKey]: airlineVal,
-            [flightKey]: flightVal,
-            [deskKey]: deskVal,
-            [dosKey]: dosVal,
-            [stdKey]: stdVal,
-            [bukaKey]: bukaVal,
-            [tutupKey]: tutupVal,
-            _aircraftType: aircraftType,
-            _isEdited: appData[idx]._sheetRowIndex !== undefined ? true : appData[idx]._isEdited
+          const existing = appData[idx];
+          const updatedRow = {
+            ...existing,
+            ...recordFields,
+            _isEdited: !existing._isLocal
           };
-          if (selectedRow && selectedRow._id === rowId) {
-            selectedRow = appData[idx];
-            renderDetailModal(selectedRow);
+          appData[idx] = updatedRow;
+          saveLocalData();
+          renderFlightList();
+          closeFormModal();
+
+          if ((isHostedInGas || gasWebAppUrl) && existing._sheetRowNumber) {
+            showToast("Menyimpan perubahan ke Google Sheets...");
+            const res = await syncToGoogleSheet({
+              action: 'edit',
+              rowNumber: existing._sheetRowNumber,
+              data: updatedRow
+            });
+            if (res && res.status === 'success') {
+              showToast("Baris Spreadsheet berhasil diperbarui!");
+            } else if (res && res.status === 'error') {
+              showToast("Tersimpan lokal (Cloud error: " + res.message + ")");
+            }
+          } else {
+            showToast("Data penerbangan diperbarui!");
           }
         }
-        showToast("Data penerbangan berhasil diperbarui!");
       } else {
-        // Mode Tambah Baru
         const newRow = {
           _id: `local-${Date.now()}`,
           _isLocal: true,
-          _aircraftType: aircraftType,
-          [codeKey]: codeVal || 'LOC',
-          [airlineKey]: airlineVal,
-          [flightKey]: flightVal,
-          [deskKey]: deskVal,
-          [dosKey]: dosVal || '1234567',
-          [stdKey]: stdVal,
-          [bukaKey]: bukaVal,
-          [tutupKey]: tutupVal
+          ...recordFields
         };
         appData.unshift(newRow);
-        showToast("Data penerbangan baru berhasil ditambahkan!");
-      }
+        saveLocalData();
+        renderFlightList();
+        closeFormModal();
 
-      saveLocalData();
-      closeFormModal();
-      renderFlightList();
+        if (isHostedInGas || gasWebAppUrl) {
+          showToast("Mengirim data baru ke Google Sheets...");
+          const res = await syncToGoogleSheet({
+            action: 'add',
+            data: newRow
+          });
+          if (res && res.status === 'success') {
+            newRow._isLocal = false;
+            newRow._sheetRowNumber = res.rowNumber;
+            saveLocalData();
+            showToast("Data baru berhasil masuk ke Google Sheets!");
+          } else if (res && res.status === 'error') {
+            showToast("Tersimpan lokal (Cloud error: " + res.message + ")");
+          }
+        } else {
+          showToast("Data penerbangan baru ditambahkan!");
+        }
+      }
     }
 
     // --- HAPUS DATA ---
     function openDeleteConfirmModal() {
       if (!selectedRow) return;
       const { flightKey } = getActiveKeys();
-      document.getElementById('delete-modal-desc').textContent = `Penerbangan ${selectedRow[flightKey] || ''} akan dihapus dari daftar.`;
+      const flt = selectedRow[flightKey] || 'penerbangan ini';
+      document.getElementById('delete-modal-desc').textContent = `Apakah Anda yakin ingin menghapus jadwal ${flt}?`;
       const modal = document.getElementById('delete-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1192,32 +1442,58 @@
       modal.classList.remove('flex');
     }
 
-    function confirmDeleteFlight() {
+    async function confirmDeleteFlight() {
       if (!selectedRow) return;
-      if (selectedRow._sheetRowIndex !== undefined) {
-        const deletedIndices = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.deletedKey) || '[]');
-        if (!deletedIndices.includes(selectedRow._sheetRowIndex)) {
-          deletedIndices.push(selectedRow._sheetRowIndex);
-          localStorage.setItem(DEPARTURES_CONFIG.deletedKey, JSON.stringify(deletedIndices));
+      const target = selectedRow;
+
+      if (target._sheetRowNumber) {
+        const deletedRows = JSON.parse(localStorage.getItem(DEPARTURES_CONFIG.deletedKey)) || [];
+        if (!deletedRows.includes(target._sheetRowNumber)) {
+          deletedRows.push(target._sheetRowNumber);
+          localStorage.setItem(DEPARTURES_CONFIG.deletedKey, JSON.stringify(deletedRows));
         }
       }
-      appData = appData.filter(item => item._id !== selectedRow._id);
+
+      appData = appData.filter(r => r._id !== target._id);
       saveLocalData();
       closeDeleteConfirmModal();
       closeDetailModal();
       renderFlightList();
-      showToast("Data penerbangan berhasil dihapus!");
+
+      if ((isHostedInGas || gasWebAppUrl) && target._sheetRowNumber) {
+        showToast("Menghapus baris dari Google Sheets...");
+        const res = await syncToGoogleSheet({
+          action: 'delete',
+          rowNumber: target._sheetRowNumber
+        });
+        if (res && res.status === 'success') {
+          showToast("Baris berhasil dihapus dari Spreadsheet!");
+          if (isHostedInGas) fetchData(true);
+        } else if (res && res.status === 'error') {
+          showToast("Terhapus lokal (Cloud error: " + res.message + ")");
+        }
+      } else {
+        showToast("Data penerbangan dihapus!");
+      }
     }
 
     // --- SETTINGS MODAL ---
+    function populateSelectOptions(selectId, selectedVal) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.innerHTML = `<option value="">-- Auto Detect --</option>` +
+        headers.map(h => `<option value="${escapeHtml(h)}" ${h === selectedVal ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('');
+    }
+
     function openSettingsModal() {
-      const fields = ['flight', 'buka', 'tutup', 'std', 'desk'];
-      fields.forEach(field => {
-        const select = document.getElementById(`map-${field}`);
-        if (!select) return;
-        select.innerHTML = `<option value="">-- Auto Detect --</option>` +
-          headers.map(h => `<option value="${h}" ${colMapping[field] === h ? 'selected' : ''}>${h}</option>`).join('');
-      });
+      document.getElementById('map-gas-url').value = gasWebAppUrl;
+      populateSelectOptions('map-flight', colMapping.flight || '');
+      populateSelectOptions('map-buka', colMapping.buka || '');
+      populateSelectOptions('map-tutup', colMapping.tutup || '');
+      populateSelectOptions('map-std', colMapping.std || '');
+      populateSelectOptions('map-desk', colMapping.desk || '');
+      populateSelectOptions('map-dos', colMapping.dos || '');
+
       const modal = document.getElementById('settings-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1228,13 +1504,20 @@
       const modal = document.getElementById('settings-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      renderFlightList();
     }
 
-    function handleMapChange(fieldKey, headerValue) {
-      colMapping[fieldKey] = headerValue;
+    function handleGasUrlChange(url) {
+      gasWebAppUrl = url.trim();
+      localStorage.setItem(DEPARTURES_CONFIG.gasUrlKey, gasWebAppUrl);
+      showToast("URL Web App Apps Script disimpan!");
+      if (gasWebAppUrl) fetchData(true);
+    }
+
+    function handleMapChange(key, value) {
+      colMapping = { ...colMapping, [key]: value };
       localStorage.setItem(DEPARTURES_CONFIG.mappingKey, JSON.stringify(colMapping));
-      showToast("Pemetaan Kolom Diperbarui!");
+      renderFlightList();
+      showToast("Pemetaan kolom diperbarui!");
     }
   </script>
 </body>
