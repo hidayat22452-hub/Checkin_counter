@@ -164,35 +164,35 @@
     </div>
   </main>
 
-  <!-- MODAL FULL-SCREEN DETAIL PENERBANGAN -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-[#F8FAFC] flex-col w-full h-full animate-slide-up overflow-y-auto">
-    <div class="flex-1 max-w-xl mx-auto w-full px-5 py-6 flex flex-col justify-between min-h-screen">
-      <div class="space-y-5">
+  <!-- MODAL FULL-SCREEN DETAIL PENERBANGAN (MOBILE OPTIMIZED) -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-[#F8FAFC] flex-col w-full h-[100dvh] animate-slide-up overflow-hidden">
+    <div class="flex-1 max-w-md mx-auto w-full px-4 py-4 flex flex-col justify-between h-full overflow-y-auto no-scrollbar">
+      <div class="space-y-4">
         <!-- Modal Top Header -->
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div class="text-left">
-            <span class="text-[9px] font-black text-teal-700 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded uppercase tracking-wider block mb-2 w-max">
-              Detail Keberangkatan (Departure Details / 出发详情 / 出発詳細 / 출발 상세 정보 / تفاصيل المغادرة)
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
+          <div class="text-left flex-1 min-w-0">
+            <span class="text-[8.5px] font-black text-teal-700 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded uppercase tracking-wider block mb-1.5 leading-snug">
+              Detail Keberangkatan • Departure • 出发 • 出発 • 출발 • المغادرة
             </span>
-            <h2 class="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
-              <span id="detail-flight-no">N/A</span>
+            <h2 class="text-base sm:text-lg font-black text-slate-800 tracking-tight flex flex-wrap items-center gap-1.5 leading-tight">
+              <span id="detail-flight-no" class="text-teal-800">N/A</span>
               <span class="text-slate-300 font-light">|</span>
-              <span id="detail-airline" class="text-slate-600 text-base">Unknown Airline</span>
+              <span id="detail-airline" class="text-slate-600 text-sm sm:text-base truncate">Unknown Airline</span>
             </h2>
           </div>
-          <button onclick="closeDetailModal()" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all active:scale-90">
+          <button onclick="closeDetailModal()" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all active:scale-90 shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
         <!-- HERO CARD DENGAN TULISAN PUTIH KONTRAS -->
-        <div class="bg-gradient-to-br from-teal-800 to-teal-700 text-white p-5 rounded-3xl shadow-md text-left space-y-4">
-          <div class="flex items-center justify-between border-b border-teal-600/60 pb-3">
+        <div class="bg-gradient-to-br from-teal-800 to-teal-700 text-white p-4 sm:p-5 rounded-3xl shadow-lg text-left space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-600/60 pb-3">
             <div class="inline-flex flex-col text-left">
-              <span class="font-extrabold text-white leading-tight text-xs uppercase tracking-wider">
-                Status Operasional (Operational Status)
+              <span class="font-extrabold text-white leading-tight text-[11px] sm:text-xs uppercase tracking-wider">
+                Status Operasional (Status)
               </span>
-              <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
+              <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-1 flex flex-wrap items-center gap-1">
                 <span>运行状态</span>
                 <span class="opacity-40">•</span>
                 <span>稼働状況</span>
@@ -202,36 +202,34 @@
                 <span dir="rtl" class="font-serif">الحالة التشغيلية</span>
               </span>
             </div>
-            <div id="detail-status-badges" class="flex items-center gap-2">
+            <div id="detail-status-badges" class="flex flex-wrap items-center gap-1.5">
               <!-- Diisi dinamis -->
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
             <!-- Buka / Tutup Desk -->
-            <div class="bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40">
-              <span class="inline-flex flex-col text-left mb-2 block">
+            <div class="bg-teal-900/40 p-3.5 rounded-2xl border border-teal-600/40 flex flex-row sm:flex-col justify-between items-center sm:items-start">
+              <span class="inline-flex flex-col text-left sm:mb-2">
                 <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
-                  Buka / Tutup Desk (Desk Open / Close)
+                  Buka / Tutup Desk
                 </span>
                 <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
                   <span>值机开放/关闭</span>
                   <span class="opacity-40">•</span>
                   <span>デスク開閉</span>
                   <span class="opacity-40">•</span>
-                  <span>카운터 오픈/마감</span>
-                  <span class="opacity-40">•</span>
-                  <span dir="rtl" class="font-serif">فتح/إغلاق المكتب</span>
+                  <span>카운터</span>
                 </span>
               </span>
-              <p id="detail-desk-time" class="text-sm font-black tabular-nums text-white">--:-- - --:--</p>
+              <p id="detail-desk-time" class="text-base sm:text-sm font-black tabular-nums text-white">--:-- - --:--</p>
             </div>
 
             <!-- Waktu STD -->
-            <div class="bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40">
-              <span class="inline-flex flex-col text-left mb-2 block">
+            <div class="bg-teal-900/40 p-3.5 rounded-2xl border border-teal-600/40 flex flex-row sm:flex-col justify-between items-center sm:items-start">
+              <span class="inline-flex flex-col text-left sm:mb-2">
                 <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
-                  Waktu STD (Departure STD)
+                  Waktu STD (Departure)
                 </span>
                 <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
                   <span>计划起飞</span>
@@ -239,19 +237,17 @@
                   <span>出発予定</span>
                   <span class="opacity-40">•</span>
                   <span>출발 시간</span>
-                  <span class="opacity-40">•</span>
-                  <span dir="rtl" class="font-serif">موعد المغادرة</span>
                 </span>
               </span>
-              <p id="detail-std-time" class="text-sm font-black tabular-nums text-white">--:--</p>
+              <p id="detail-std-time" class="text-base sm:text-sm font-black tabular-nums text-white">--:--</p>
             </div>
 
             <!-- Meja Check-in -->
-            <div class="col-span-2 bg-teal-900/40 p-3 rounded-2xl border border-teal-600/40 flex items-center justify-between">
-              <div>
+            <div class="sm:col-span-2 bg-teal-900/40 p-3.5 rounded-2xl border border-teal-600/40 flex items-center justify-between gap-2">
+              <div class="min-w-0">
                 <span class="inline-flex flex-col text-left block mb-1">
                   <span class="font-extrabold text-white leading-tight text-[10px] uppercase tracking-wider">
-                    Meja Check-in (Check-in Desk Counter)
+                    Meja Check-in (Counter)
                   </span>
                   <span class="text-[7.5px] font-bold text-teal-200 tracking-tight leading-none mt-0.5 flex flex-wrap items-center gap-1">
                     <span>值机柜台</span>
@@ -263,9 +259,9 @@
                     <span dir="rtl" class="font-serif">مكتب تسجيل الوصول</span>
                   </span>
                 </span>
-                <p id="detail-desk-counter" class="text-base font-black text-white mt-1">-</p>
+                <p id="detail-desk-counter" class="text-lg font-black text-white mt-1 truncate">-</p>
               </div>
-              <span id="detail-dos-badge" class="hidden text-[9px] font-black bg-teal-800 border border-teal-600 px-2.5 py-1 rounded-lg text-white">
+              <span id="detail-dos-badge" class="hidden text-[10px] font-black bg-teal-800 border border-teal-500/50 px-3 py-1.5 rounded-xl text-white shrink-0">
                 DoS: -
               </span>
             </div>
@@ -273,8 +269,8 @@
         </div>
       </div>
 
-      <div class="pt-6">
-        <button onclick="closeDetailModal()" class="w-full py-4 bg-teal-700 hover:bg-teal-800 text-white rounded-2xl font-black uppercase text-xs tracking-widest transition-all shadow-md active:scale-95">
+      <div class="pt-4 pb-2 shrink-0">
+        <button onclick="closeDetailModal()" class="w-full py-4 bg-teal-700 hover:bg-teal-800 text-white rounded-2xl font-black uppercase text-xs tracking-widest transition-all shadow-lg active:scale-95">
           Tutup • Close • 关 • 閉 • 닫기 • إغلاق
         </button>
       </div>
